@@ -1,4 +1,5 @@
 import {
+  ALL_CAMPAIGN_STAGES,
   ALL_CHANNELS,
   ALL_COUNTRIES,
   ALL_INDUSTRIES,
@@ -7,47 +8,71 @@ import {
   CONFIG_LAYERS,
   DEMO_SEED,
   RELEASE_STATES,
+  UI_DICT,
   computeBlastRadiusDiff,
   createDemoRegistry,
   evaluateOfrepBulk,
   evaluateOfrepKey,
   getDemoScenario,
+  getIndustryCaseById,
   lintConfiguration,
+  localizeAction,
+  localizeAuditNote,
+  localizeBlastRadius,
+  localizeDiagnostic,
+  localizeDomain,
+  localizeIndustry,
+  localizeLayer,
+  localizeLockReason,
+  localizeMergeTraceNote,
+  localizeReleaseState,
+  localizeRiskTier,
+  localizeScenarioTitle,
+  localizeShadowReason,
+  localizeUserState,
   projectToDomainConsumer,
   promoteSharedCore,
   ReleaseGovernanceEngine,
   resolveAllForContext,
+  type CampaignStage,
   type ChannelCode,
-  type ConfigLayer,
   type ConfigRule,
   type ConfigValue,
   type CountryCode,
   type DemoScenarioId,
   type DomainName,
+  type IndustryCaseId,
   type IndustryCode,
   type MatrixCellDiff,
   type ReleaseRecord,
   type ResolvedConfigCell,
+  type UiLang,
   type UserStateCode,
 } from '../../src/index.ts';
+import { renderOverviewTab } from './overview.ts';
 
-type TabId = 'explorer' | 'diff' | 'linter' | 'release';
+type TabId = 'overview' | 'explorer' | 'guardrails' | 'release';
 
 interface AppState {
   tab: TabId;
+  lang: UiLang;
   theme: 'light' | 'dark';
-  // Tab 1: Explorer
+  // Tab 1: Overview
+  workedStep: number | 'all';
+  workedChannel: ChannelCode;
+  // Tab 2: Explorer (Resolution & Provenance)
   scenario: DemoScenarioId;
   country: Exclude<CountryCode, 'GLOBAL'>;
   channel: ChannelCode;
   industry: IndustryCode;
   user_state: UserStateCode;
+  campaign_stage: CampaignStage;
   domainFilter: 'all' | DomainName;
   selectedKey: string;
   contractTab: 'provenance' | 'contract' | 'ofrep';
-  // Tab 2: Diff
-  diffPreset: DemoScenarioId | 'promoted' | 'custom';
-  customDiffRules: ConfigRule[];
+  // Tab 3: Guardrails & Blast-Radius
+  guardrailPreset: DemoScenarioId | 'promoted' | 'custom';
+  guardrailRules: ConfigRule[];
   selectedMatrixCellIdx: number | null;
   editorKey: string;
   editorDomain: DomainName;
@@ -55,11 +80,8 @@ interface AppState {
   editorScopeValue: string;
   editorValueText: string;
   editorError: string | null;
-  // Tab 3: Linter
-  linterScenario: DemoScenarioId;
-  linterRules: ConfigRule[];
-  customLinterNotice: string | null;
-  // Tab 4: Release
+  guardrailNotice: string | null;
+  // Tab 4: Release & OFREP
   releasePreset: 'uk_bnpl_rollout' | 'jp_date_low' | 'silent_200';
   govEngine: ReleaseGovernanceEngine;
   activeReleaseId: string;
@@ -72,6 +94,7 @@ const baseline = getDemoScenario('baseline');
 
 function createInitialGovernanceEngine(
   preset: AppState['releasePreset'],
+  lang: UiLang,
 ): { govEngine: ReleaseGovernanceEngine; activeReleaseId: string } {
   const govEngine = new ReleaseGovernanceEngine(registry, {
     release_id: 'REL-0000',
@@ -90,7 +113,7 @@ function createInitialGovernanceEngine(
     rules = s.rules;
     title = s.title;
   } else {
-    title = 'JP Product Card Date Format Copy Tweak (Low Risk)';
+    title = UI_DICT[lang].release.jpLowTitle;
     rules = [
       ...baseline.rules.filter((r) => r.id !== 'rule-jp-date-format'),
       {
@@ -119,29 +142,41 @@ function createInitialGovernanceEngine(
 function getTabFromUrl(): TabId {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get('tab');
-  if (raw === 'explorer' || raw === 'diff' || raw === 'linter' || raw === 'release') {
+  if (raw === 'overview' || raw === 'explorer' || raw === 'guardrails' || raw === 'release') {
     return raw;
   }
-  return 'explorer';
+  if (raw === 'diff' || raw === 'linter') {
+    return 'guardrails';
+  }
+  return 'overview';
 }
 
-const initialGov = createInitialGovernanceEngine('uk_bnpl_rollout');
-const initialDiffScenario = getDemoScenario('uk_payment_narrowing');
-const initialLinterScenario = getDemoScenario('shadow_tx');
+function getLangFromUrl(): UiLang {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('lang') === 'zh' ? 'zh' : 'en';
+}
+
+const initialLang = getLangFromUrl();
+const initialGov = createInitialGovernanceEngine('uk_bnpl_rollout', initialLang);
+const initialGuardrailScenario = getDemoScenario('silent_200');
 
 const state: AppState = {
   tab: getTabFromUrl(),
+  lang: initialLang,
   theme: 'light',
+  workedStep: 'all',
+  workedChannel: 'web',
   scenario: 'baseline',
   country: 'UK',
   channel: 'web',
   industry: 'retail',
   user_state: 'anonymous',
+  campaign_stage: 'baseline',
   domainFilter: 'all',
   selectedKey: 'commerce.payment.allowed_methods',
   contractTab: 'provenance',
-  diffPreset: 'uk_payment_narrowing',
-  customDiffRules: initialDiffScenario.rules,
+  guardrailPreset: 'silent_200',
+  guardrailRules: initialGuardrailScenario.rules,
   selectedMatrixCellIdx: null,
   editorKey: 'presentation.product_card.fields',
   editorDomain: 'commerce',
@@ -149,9 +184,7 @@ const state: AppState = {
   editorScopeValue: 'web',
   editorValueText: '["title", "rating", "seller_badge"]',
   editorError: null,
-  linterScenario: 'shadow_tx',
-  linterRules: initialLinterScenario.rules,
-  customLinterNotice: null,
+  guardrailNotice: null,
   releasePreset: 'uk_bnpl_rollout',
   govEngine: initialGov.govEngine,
   activeReleaseId: initialGov.activeReleaseId,
@@ -174,61 +207,65 @@ function formatVal(val: ConfigValue): string {
   return typeof val === 'string' ? `"${val}"` : String(val);
 }
 
+function syncUrl(): void {
+  const url = new URL(window.location.href);
+  url.searchParams.set('tab', state.tab);
+  url.searchParams.set('lang', state.lang);
+  window.history.replaceState({}, '', url.toString());
+}
+
 function setTab(tab: TabId): void {
   state.tab = tab;
-  const url = new URL(window.location.href);
-  url.searchParams.set('tab', tab);
-  window.history.replaceState({}, '', url.toString());
+  syncUrl();
+  render();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function setLang(lang: UiLang): void {
+  state.lang = lang;
+  syncUrl();
   render();
 }
 
-function layerLabel(layer: ConfigLayer): string {
-  switch (layer) {
-    case 'capability':
-      return '1. Capability';
-    case 'business_policy':
-      return '2. Business Policy';
-    case 'presentation':
-      return '3. Presentation';
-    case 'orchestration':
-      return '4. Orchestration';
-  }
-}
-
 function renderTopbar(): string {
+  const t = UI_DICT[state.lang];
   return `
   <header class="topbar">
     <div class="brand">
       <div class="brand-title-row">
         <span class="brand-logo">DCE</span>
         <div>
-          <h1>domain-config-engine</h1>
-          <p class="subtitle">4-Layer Business-Domain Config · Inheritance Provenance · Shadow-Tx Linter · 10-State Governance (Seed = ${DEMO_SEED})</p>
+          <h1>domain-config-engine <span class="version-pill">v1.1.0</span></h1>
+          <p class="subtitle">${esc(t.subtitle)} (${state.lang === 'zh' ? '种子' : 'Seed'} = ${DEMO_SEED})</p>
         </div>
       </div>
     </div>
     <div class="top-actions">
-      <a class="btn btn-ghost" href="https://github.com/Liyuk/domain-config-engine" target="_blank" rel="noopener">GitHub Repo</a>
-      <button class="btn btn-ghost" data-action="toggle-theme">${state.theme === 'light' ? 'Dark Mode' : 'Light Mode'}</button>
-      <button class="btn btn-ghost" data-action="reset-all">Reset Demo</button>
+      <a class="btn btn-ghost" href="https://github.com/Liyuk/domain-config-engine" target="_blank" rel="noopener">${esc(t.githubRepo)}</a>
+      <button class="btn btn-ghost lang-btn" data-action="toggle-lang" aria-label="Toggle language">
+        <span class="${state.lang === 'zh' ? 'lang-active' : 'muted'}">中文</span> / <span class="${state.lang === 'en' ? 'lang-active' : 'muted'}">EN</span>
+      </button>
+      <button class="btn btn-ghost" data-action="toggle-theme">${esc(state.theme === 'light' ? t.darkMode : t.lightMode)}</button>
+      <button class="btn btn-ghost" data-action="reset-all">${esc(t.resetDemo)}</button>
     </div>
   </header>
-  <nav class="tabs" role="tablist" aria-label="Explorer sections">
-    <button class="tab-btn ${state.tab === 'explorer' ? 'active' : ''}" data-tab="explorer" role="tab" aria-selected="${state.tab === 'explorer'}">1. 4-Layer Provenance Explorer</button>
-    <button class="tab-btn ${state.tab === 'diff' ? 'active' : ''}" data-tab="diff" role="tab" aria-selected="${state.tab === 'diff'}">2. Blast-Radius Matrix Diff</button>
-    <button class="tab-btn ${state.tab === 'linter' ? 'active' : ''}" data-tab="linter" role="tab" aria-selected="${state.tab === 'linter'}">3. Shadow-Tx Boundary Linter</button>
-    <button class="tab-btn ${state.tab === 'release' ? 'active' : ''}" data-tab="release" role="tab" aria-selected="${state.tab === 'release'}">4. 10-State Release &amp; OFREP</button>
+  <nav class="tabs" role="tablist" aria-label="${esc(t.navAriaLabel)}">
+    <button class="tab-btn ${state.tab === 'overview' ? 'active' : ''}" data-tab="overview" role="tab" aria-selected="${state.tab === 'overview'}">${esc(t.tabs.overview)}</button>
+    <button class="tab-btn ${state.tab === 'explorer' ? 'active' : ''}" data-tab="explorer" role="tab" aria-selected="${state.tab === 'explorer'}">${esc(t.tabs.explorer)}</button>
+    <button class="tab-btn ${state.tab === 'guardrails' ? 'active' : ''}" data-tab="guardrails" role="tab" aria-selected="${state.tab === 'guardrails'}">${esc(t.tabs.guardrails)}</button>
+    <button class="tab-btn ${state.tab === 'release' ? 'active' : ''}" data-tab="release" role="tab" aria-selected="${state.tab === 'release'}">${esc(t.tabs.release)}</button>
   </nav>`;
 }
 
 function renderExplorerTab(): string {
+  const t = UI_DICT[state.lang].explorer;
   const scenarioObj = getDemoScenario(state.scenario);
   const snapshot = resolveAllForContext(registry, scenarioObj.rules, {
     country: state.country,
     channel: state.channel,
     industry: state.industry,
     user_state: state.user_state,
-    campaign_stage: state.scenario === 'uk_payment_narrowing' ? 'flash_sale' : 'baseline',
+    campaign_stage: state.campaign_stage,
   });
   const lint = lintConfiguration(registry, scenarioObj.rules);
 
@@ -248,25 +285,34 @@ function renderExplorerTab(): string {
     snapshot.runtime_context,
   );
 
+  const scenarioOptions: DemoScenarioId[] = [
+    'baseline',
+    'uk_payment_narrowing',
+    'uk_bnpl_rollout',
+    'silent_200',
+    'shadow_tx',
+    'cross_domain',
+  ];
+
   const groupedHtml = CONFIG_LAYERS.map((layer) => {
     const items = visibleCells.filter((c) => c.layer === layer);
     if (items.length === 0) return '';
     return `
       <div class="layer-group">
         <div class="layer-group-header">
-          <span class="layer-pill layer-${layer}">${esc(layerLabel(layer))}</span>
-          <span class="muted">${items.length} key(s)</span>
+          <span class="layer-pill layer-${layer}">${esc(localizeLayer(layer, state.lang))}</span>
+          <span class="muted">${items.length} ${esc(t.keyUnit)}</span>
         </div>
         <div class="table-wrap">
           <table class="config-table">
             <thead>
               <tr>
-                <th>Schema Key</th>
-                <th>Domain</th>
-                <th>Strategy</th>
-                <th>Blast</th>
-                <th>Resolved Value</th>
-                <th>Winning Scope</th>
+                <th>${esc(t.colKey)}</th>
+                <th>${esc(t.colDomain)}</th>
+                <th>${esc(t.colStrategy)}</th>
+                <th>${esc(t.colBlast)}</th>
+                <th>${esc(t.colValue)}</th>
+                <th>${esc(t.colScope)}</th>
               </tr>
             </thead>
             <tbody>
@@ -280,11 +326,11 @@ function renderExplorerTab(): string {
                     <tr class="clickable-row ${isSel ? 'selected' : ''}" data-select-key="${esc(cell.key)}">
                       <td class="mono key-cell">
                         <div>${esc(cell.key)}</div>
-                        ${hasWarning ? `<span class="mini-flag">Guardrail Triggered</span>` : ''}
+                        ${hasWarning ? `<span class="mini-flag">${esc(t.guardrailTriggered)}</span>` : ''}
                       </td>
-                      <td><span class="badge domain-${cell.owning_domain}">${esc(cell.owning_domain)}</span></td>
+                      <td><span class="badge domain-${cell.owning_domain}">${esc(localizeDomain(cell.owning_domain, state.lang))}</span></td>
                       <td><span class="badge strategy-${cell.merge_strategy}">${esc(cell.merge_strategy)}</span></td>
-                      <td><span class="badge risk-${cell.risk_tier}">${esc(cell.blast_radius)}</span></td>
+                      <td><span class="badge risk-${cell.risk_tier}">${esc(localizeBlastRadius(cell.blast_radius, state.lang))}</span></td>
                       <td class="mono val-cell">${esc(formatVal(cell.value))}</td>
                       <td class="mono scope-cell">${esc(cell.sourceProvenance.winning_scope_label)}</td>
                     </tr>`;
@@ -300,7 +346,7 @@ function renderExplorerTab(): string {
   <section class="panel controls-panel">
     <div class="control-row">
       <div class="control-group">
-        <label>Market</label>
+        <label>${esc(t.market)}</label>
         <div class="pill-group">
           ${ALL_COUNTRIES.map(
             (c) => `<button class="pill-btn ${state.country === c ? 'active' : ''}" data-country="${c}">${c}</button>`,
@@ -308,7 +354,7 @@ function renderExplorerTab(): string {
         </div>
       </div>
       <div class="control-group">
-        <label>Channel</label>
+        <label>${esc(t.channel)}</label>
         <div class="pill-group">
           ${ALL_CHANNELS.map(
             (ch) => `<button class="pill-btn ${state.channel === ch ? 'active' : ''}" data-channel="${ch}">${ch.toUpperCase()}</button>`,
@@ -316,37 +362,43 @@ function renderExplorerTab(): string {
         </div>
       </div>
       <div class="control-group">
-        <label>Industry</label>
+        <label>${esc(t.industry)}</label>
         <select data-select="industry">
-          ${ALL_INDUSTRIES.map((i) => `<option value="${i}" ${state.industry === i ? 'selected' : ''}>${i}</option>`).join('')}
+          ${ALL_INDUSTRIES.map((i) => `<option value="${i}" ${state.industry === i ? 'selected' : ''}>${esc(localizeIndustry(i, state.lang))}</option>`).join('')}
         </select>
       </div>
       <div class="control-group">
-        <label>User State</label>
+        <label>${esc(t.userState)}</label>
         <select data-select="user_state">
-          ${ALL_USER_STATES.map((u) => `<option value="${u}" ${state.user_state === u ? 'selected' : ''}>${u}</option>`).join('')}
+          ${ALL_USER_STATES.map((u) => `<option value="${u}" ${state.user_state === u ? 'selected' : ''}>${esc(localizeUserState(u, state.lang))}</option>`).join('')}
         </select>
       </div>
       <div class="control-group">
-        <label>Domain</label>
+        <label>${esc(t.campaignStage)}</label>
+        <select data-select="campaign_stage">
+          ${ALL_CAMPAIGN_STAGES.map((st) => `<option value="${st}" ${state.campaign_stage === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="control-group">
+        <label>${esc(t.domain)}</label>
         <select data-select="domainFilter">
-          <option value="all" ${state.domainFilter === 'all' ? 'selected' : ''}>All 5 Domains</option>
-          <option value="commerce" ${state.domainFilter === 'commerce' ? 'selected' : ''}>Commerce</option>
-          <option value="search" ${state.domainFilter === 'search' ? 'selected' : ''}>Search</option>
-          <option value="growth" ${state.domainFilter === 'growth' ? 'selected' : ''}>Growth</option>
-          <option value="operations" ${state.domainFilter === 'operations' ? 'selected' : ''}>Operations</option>
-          <option value="content" ${state.domainFilter === 'content' ? 'selected' : ''}>Content</option>
+          <option value="all" ${state.domainFilter === 'all' ? 'selected' : ''}>${esc(t.allDomains)}</option>
+          <option value="commerce" ${state.domainFilter === 'commerce' ? 'selected' : ''}>${esc(localizeDomain('commerce', state.lang))}</option>
+          <option value="search" ${state.domainFilter === 'search' ? 'selected' : ''}>${esc(localizeDomain('search', state.lang))}</option>
+          <option value="growth" ${state.domainFilter === 'growth' ? 'selected' : ''}>${esc(localizeDomain('growth', state.lang))}</option>
+          <option value="operations" ${state.domainFilter === 'operations' ? 'selected' : ''}>${esc(localizeDomain('operations', state.lang))}</option>
+          <option value="content" ${state.domainFilter === 'content' ? 'selected' : ''}>${esc(localizeDomain('content', state.lang))}</option>
         </select>
       </div>
       <div class="control-group grow">
-        <label>Scenario</label>
+        <label>${esc(t.scenario)}</label>
         <select data-select="scenario">
-          <option value="baseline" ${state.scenario === 'baseline' ? 'selected' : ''}>Governed Baseline (Clean)</option>
-          <option value="uk_payment_narrowing" ${state.scenario === 'uk_payment_narrowing' ? 'selected' : ''}>Merge Guardrails: Intersect + Floor Clamp</option>
-          <option value="uk_bnpl_rollout" ${state.scenario === 'uk_bnpl_rollout' ? 'selected' : ''}>UK BNPL Rollout + Core Promotion</option>
-          <option value="silent_200" ${state.scenario === 'silent_200' ? 'selected' : ''}>Fault: Silent 200-OK Price Drop</option>
-          <option value="shadow_tx" ${state.scenario === 'shadow_tx' ? 'selected' : ''}>Fault: Shadow-Transaction Formula</option>
-          <option value="cross_domain" ${state.scenario === 'cross_domain' ? 'selected' : ''}>Fault: Cross-Domain Growth Override</option>
+          ${scenarioOptions
+            .map(
+              (id) =>
+                `<option value="${id}" ${state.scenario === id ? 'selected' : ''}>${esc(localizeScenarioTitle(id, state.lang))}</option>`,
+            )
+            .join('')}
         </select>
       </div>
     </div>
@@ -354,29 +406,29 @@ function renderExplorerTab(): string {
 
   <section class="kpi-grid">
     <div class="kpi-card">
-      <div class="kpi-label">RuntimeContext (Single-Pass)</div>
+      <div class="kpi-label">${esc(t.kpiContextLabel)}</div>
       <div class="kpi-value mono">${esc(snapshot.runtime_context.region.toUpperCase())}/${esc(snapshot.runtime_context.country)} · ${esc(snapshot.runtime_context.channel)}</div>
       <div class="kpi-sub mono">sha256: ${esc(snapshot.runtime_context.context_hash.slice(0, 16))}</div>
     </div>
     <div class="kpi-card ${lint.passed ? 'kpi-pass' : 'kpi-fail'}">
-      <div class="kpi-label">Static Boundary Linter</div>
-      <div class="kpi-value">${lint.passed ? 'PASS' : 'FAIL'} (${lint.error_count} err / ${lint.warning_count} warn)</div>
-      <div class="kpi-sub">4-layer isolation &amp; ACL check</div>
+      <div class="kpi-label">${esc(t.kpiLinterLabel)}</div>
+      <div class="kpi-value">${lint.passed ? esc(t.pass) : esc(t.fail)} (${lint.error_count} ${esc(t.errShort)} / ${lint.warning_count} ${esc(t.warnShort)})</div>
+      <div class="kpi-sub">${esc(t.kpiLinterSub)}</div>
     </div>
     <div class="kpi-card ${lint.scorecard.max_explanation_cost > 20 ? 'kpi-fail' : 'kpi-pass'}">
-      <div class="kpi-label">Max Explanation Cost</div>
+      <div class="kpi-label">${esc(t.kpiCostLabel)}</div>
       <div class="kpi-value">${lint.scorecard.max_explanation_cost} / 20</div>
-      <div class="kpi-sub">${lint.scorecard.max_explanation_cost > 20 ? 'Shadow logic rejected' : 'Declarative config budget ok'}</div>
+      <div class="kpi-sub">${esc(lint.scorecard.max_explanation_cost > 20 ? t.kpiCostBad : t.kpiCostOk)}</div>
     </div>
     <div class="kpi-card ${lint.scorecard.silent_200_risks > 0 ? 'kpi-fail' : 'kpi-pass'}">
-      <div class="kpi-label">Silent 200-OK Risks</div>
-      <div class="kpi-value">${lint.scorecard.silent_200_risks} cell(s)</div>
-      <div class="kpi-sub">${lint.scorecard.silent_200_risks > 0 ? 'Missing price/contract fallback' : 'All protocol contracts intact'}</div>
+      <div class="kpi-label">${esc(t.kpiSilentLabel)}</div>
+      <div class="kpi-value">${lint.scorecard.silent_200_risks} ${esc(t.cellUnit)}</div>
+      <div class="kpi-sub">${esc(lint.scorecard.silent_200_risks > 0 ? t.kpiSilentBad : t.kpiSilentOk)}</div>
     </div>
     <div class="kpi-card kpi-info">
-      <div class="kpi-label">Shared-Core Ready (&ge;3 Markets)</div>
-      <div class="kpi-value">${lint.scorecard.shared_core_promotion_ready} key(s)</div>
-      <div class="kpi-sub">${lint.scorecard.regional_override_count} active regional overrides</div>
+      <div class="kpi-label">${esc(t.kpiPromoLabel)}</div>
+      <div class="kpi-value">${lint.scorecard.shared_core_promotion_ready} ${esc(t.keyUnit)}</div>
+      <div class="kpi-sub">${esc(t.kpiPromoSub(lint.scorecard.regional_override_count))}</div>
     </div>
   </section>
 
@@ -384,8 +436,8 @@ function renderExplorerTab(): string {
     <div class="panel">
       <div class="panel-header">
         <div>
-          <h2>4-Layer Isolated Configuration Snapshot</h2>
-          <p class="muted">Click any schema key to inspect its single-pass inheritance waterfall and provenance without brittle node IDs.</p>
+          <h2>${esc(t.snapshotTitle)}</h2>
+          <p class="muted">${esc(t.snapshotSub)}</p>
         </div>
       </div>
       ${groupedHtml}
@@ -394,40 +446,40 @@ function renderExplorerTab(): string {
     <aside class="panel inspector-panel">
       <div class="panel-header">
         <div>
-          <span class="badge layer-${selectedCell.layer}">${esc(selectedCell.layer)}</span>
+          <span class="badge layer-${selectedCell.layer}">${esc(localizeLayer(selectedCell.layer, state.lang))}</span>
           <h2 class="mono inspector-title">${esc(selectedCell.key)}</h2>
-          <p class="muted">Owner: <strong>${esc(selectedCell.effective_owner)}</strong> · Domain: <strong>${esc(selectedCell.owning_domain)}</strong> · TTL: <span class="mono">${esc(selectedCell.ttl_or_review_date)}</span></p>
+          <p class="muted">${esc(t.ownerLabel)}: <strong>${esc(selectedCell.effective_owner)}</strong> · ${esc(t.domainLabel)}: <strong>${esc(localizeDomain(selectedCell.owning_domain, state.lang))}</strong> · ${esc(t.ttlLabel)}: <span class="mono">${esc(selectedCell.ttl_or_review_date)}</span></p>
         </div>
       </div>
 
       <div class="resolved-hero">
-        <div class="resolved-label">Effective Resolved Value (${esc(selectedCell.merge_strategy)})</div>
+        <div class="resolved-label">${esc(t.effectiveLabel)} (${esc(selectedCell.merge_strategy)})</div>
         <div class="resolved-value mono">${esc(formatVal(selectedCell.value))}</div>
         <div class="resolved-meta">
-          <span>Winning Scope: <strong class="mono">${esc(selectedCell.sourceProvenance.winning_scope_label)}</strong></span>
-          <span>Blast Radius: <strong class="badge risk-${selectedCell.risk_tier}">${esc(selectedCell.blast_radius)} (${esc(selectedCell.risk_tier)})</strong></span>
+          <span>${esc(t.winningScopeLabel)}: <strong class="mono">${esc(selectedCell.sourceProvenance.winning_scope_label)}</strong></span>
+          <span>${esc(t.blastRadiusLabel)}: <strong class="badge risk-${selectedCell.risk_tier}">${esc(localizeBlastRadius(selectedCell.blast_radius, state.lang))} (${esc(localizeRiskTier(selectedCell.risk_tier, state.lang))})</strong></span>
         </div>
       </div>
 
       ${
         selectedCell.sourceProvenance.blocked_additions.length > 0
           ? `<div class="alert alert-warn">
-              <strong>restricted_intersect Blocked Expansion:</strong> Child market attempted to introduce [${esc(selectedCell.sourceProvenance.blocked_additions.join(', '))}] missing from parent allowlist.
+              <strong>${esc(t.blockedExpansionTitle)}</strong> ${esc(t.blockedExpansionBody(selectedCell.sourceProvenance.blocked_additions.join(', ')))}
             </div>`
           : ''
       }
       ${
         selectedCell.sourceProvenance.lock_reason
           ? `<div class="alert alert-info">
-              <strong>locked_floor Enforcement:</strong> ${esc(selectedCell.sourceProvenance.lock_reason)}
+              <strong>${esc(t.lockedFloorTitle)}</strong> ${esc(localizeLockReason(selectedCell.sourceProvenance.lock_reason, state.lang))}
             </div>`
           : ''
       }
 
       <div class="subtabs">
-        <button class="subtab-btn ${state.contractTab === 'provenance' ? 'active' : ''}" data-contract-tab="provenance">Provenance Waterfall</button>
-        <button class="subtab-btn ${state.contractTab === 'contract' ? 'active' : ''}" data-contract-tab="contract">Product Contract DTO</button>
-        <button class="subtab-btn ${state.contractTab === 'ofrep' ? 'active' : ''}" data-contract-tab="ofrep">OFREP v1 Flag</button>
+        <button class="subtab-btn ${state.contractTab === 'provenance' ? 'active' : ''}" data-contract-tab="provenance">${esc(t.subtabProvenance)}</button>
+        <button class="subtab-btn ${state.contractTab === 'contract' ? 'active' : ''}" data-contract-tab="contract">${esc(t.subtabContract)}</button>
+        <button class="subtab-btn ${state.contractTab === 'ofrep' ? 'active' : ''}" data-contract-tab="ofrep">${esc(t.subtabOfrep)}</button>
       </div>
 
       ${
@@ -441,12 +493,12 @@ function renderExplorerTab(): string {
                     <div class="step-head">
                       <span class="step-num">${idx + 1}</span>
                       <span class="mono step-scope">${esc(step.scope_label)}</span>
-                      <span class="badge action-badge-${step.action}">${esc(step.action)}</span>
+                      <span class="badge action-badge-${step.action}">${esc(localizeAction(step.action, state.lang))}</span>
                     </div>
                     <div class="step-body">
-                      <div class="step-io"><span class="muted">Input:</span> <code>${esc(formatVal(step.input_value))}</code></div>
-                      <div class="step-io"><span class="muted">Result:</span> <code>${esc(formatVal(step.resulting_value))}</code></div>
-                      <div class="step-note">${esc(step.note)}</div>
+                      <div class="step-io"><span class="muted">${esc(t.inputLabel)}:</span> <code>${esc(formatVal(step.input_value))}</code></div>
+                      <div class="step-io"><span class="muted">${esc(t.resultLabel)}:</span> <code>${esc(formatVal(step.resulting_value))}</code></div>
+                      <div class="step-note">${esc(localizeMergeTraceNote(step, state.lang))}</div>
                     </div>
                   </div>`,
                 )
@@ -455,12 +507,12 @@ function renderExplorerTab(): string {
             ${
               selectedCell.sourceProvenance.shadowed_values.length > 0
                 ? `<div class="shadowed-box">
-                    <h4>Shadowed / Narrowed Ancestor Values</h4>
+                    <h4>${esc(t.shadowedTitle)}</h4>
                     <ul>
                       ${selectedCell.sourceProvenance.shadowed_values
                         .map(
                           (sv) =>
-                            `<li><span class="mono">${esc(sv.scope_label)}</span> = <code>${esc(formatVal(sv.value))}</code> — ${esc(sv.reason)}</li>`,
+                            `<li><span class="mono">${esc(sv.scope_label)}</span> = <code>${esc(formatVal(sv.value))}</code> — ${esc(localizeShadowReason(sv, state.lang))}</li>`,
                         )
                         .join('')}
                     </ul>
@@ -469,11 +521,11 @@ function renderExplorerTab(): string {
             }`
           : state.contractTab === 'contract'
             ? `<div class="code-box">
-                <p class="muted">Read-only domain consumer contract (internal rule IDs stripped; product code depends only on typed values + <code>context_hash</code>):</p>
+                <p class="muted">${esc(t.contractIntro)}</p>
                 <pre>${esc(JSON.stringify(contractDto, null, 2))}</pre>
               </div>`
             : `<div class="code-box">
-                <p class="muted">OpenFeature Remote Evaluation Protocol (OFREP v1) output for this cell:</p>
+                <p class="muted">${esc(t.ofrepIntro)}</p>
                 <pre>${esc(JSON.stringify(ofrepFlag, null, 2))}</pre>
               </div>`
       }
@@ -481,18 +533,22 @@ function renderExplorerTab(): string {
   </div>`;
 }
 
-function renderDiffTab(): string {
-  const diff = computeBlastRadiusDiff(registry, baseline.rules, state.customDiffRules);
-  const lint = lintConfiguration(registry, state.customDiffRules);
+function renderGuardrailsTab(): string {
+  const g = UI_DICT[state.lang].guardrails;
+  const diff = computeBlastRadiusDiff(registry, baseline.rules, state.guardrailRules);
+  const report = lintConfiguration(registry, state.guardrailRules);
+  const topCosts = [...report.explanation_costs]
+    .sort((a, b) => b.total_score - a.total_score)
+    .slice(0, 8);
 
   const countries = ALL_COUNTRIES;
   const columns: { industry: IndustryCode; channel: ChannelCode; label: string }[] = [
-    { industry: 'retail', channel: 'app', label: 'Retail · App' },
-    { industry: 'retail', channel: 'web', label: 'Retail · Web' },
-    { industry: 'digital_goods', channel: 'app', label: 'Digital · App' },
-    { industry: 'digital_goods', channel: 'web', label: 'Digital · Web' },
-    { industry: 'b2b', channel: 'app', label: 'B2B · App' },
-    { industry: 'b2b', channel: 'web', label: 'B2B · Web' },
+    { industry: 'retail', channel: 'app', label: g.colColumns[0]! },
+    { industry: 'retail', channel: 'web', label: g.colColumns[1]! },
+    { industry: 'digital_goods', channel: 'app', label: g.colColumns[2]! },
+    { industry: 'digital_goods', channel: 'web', label: g.colColumns[3]! },
+    { industry: 'b2b', channel: 'app', label: g.colColumns[4]! },
+    { industry: 'b2b', channel: 'web', label: g.colColumns[5]! },
   ];
 
   const selectedCellDiff: MatrixCellDiff | null =
@@ -500,20 +556,31 @@ function renderDiffTab(): string {
       ? (diff.cells[state.selectedMatrixCellIdx] ?? null)
       : diff.cells.find((c) => c.changed) ?? null;
 
+  const presetKeys: Array<keyof typeof g.presetLabels> = [
+    'silent_200',
+    'shadow_tx',
+    'uk_payment_narrowing',
+    'cross_domain',
+    'uk_bnpl_rollout',
+    'promoted',
+    'baseline',
+  ];
+
   return `
   <section class="panel controls-panel">
     <div class="preset-bar">
-      <span class="preset-label">Presets:</span>
-      <button class="pill-btn ${state.diffPreset === 'uk_payment_narrowing' ? 'active' : ''}" data-diff-preset="uk_payment_narrowing">UK Narrowing + Floor Clamp</button>
-      <button class="pill-btn ${state.diffPreset === 'silent_200' ? 'active' : ''}" data-diff-preset="silent_200">Silent 200-OK Price Drop</button>
-      <button class="pill-btn ${state.diffPreset === 'uk_bnpl_rollout' ? 'active' : ''}" data-diff-preset="uk_bnpl_rollout">UK BNPL + Core Promotion</button>
-      <button class="pill-btn ${state.diffPreset === 'cross_domain' ? 'active' : ''}" data-diff-preset="cross_domain">Cross-Domain Growth Write</button>
-      <button class="pill-btn ${state.diffPreset === 'promoted' ? 'active' : ''}" data-diff-preset="promoted">Apply 3-Market Shared-Core Promotion</button>
+      <span class="preset-label">${esc(g.presetsLabel)}</span>
+      ${presetKeys
+        .map(
+          (pk) =>
+            `<button class="pill-btn ${state.guardrailPreset === pk ? 'active' : ''}" data-guardrail-preset="${pk}">${esc(g.presetLabels[pk])}</button>`,
+        )
+        .join('')}
     </div>
 
     <div class="editor-grid">
       <div class="control-group">
-        <label>Target Key</label>
+        <label>${esc(g.editorKey)}</label>
         <select data-editor="editorKey">
           ${registry
             .all()
@@ -525,7 +592,7 @@ function renderDiffTab(): string {
         </select>
       </div>
       <div class="control-group">
-        <label>Author Domain (ACL)</label>
+        <label>${esc(g.editorDomain)}</label>
         <select data-editor="editorDomain">
           <option value="commerce" ${state.editorDomain === 'commerce' ? 'selected' : ''}>commerce</option>
           <option value="search" ${state.editorDomain === 'search' ? 'selected' : ''}>search</option>
@@ -535,7 +602,7 @@ function renderDiffTab(): string {
         </select>
       </div>
       <div class="control-group">
-        <label>Scope</label>
+        <label>${esc(g.editorScope)}</label>
         <div class="inline-pair">
           <select data-editor="editorScopeLevel">
             <option value="global" ${state.editorScopeLevel === 'global' ? 'selected' : ''}>global</option>
@@ -543,55 +610,61 @@ function renderDiffTab(): string {
             <option value="country" ${state.editorScopeLevel === 'country' ? 'selected' : ''}>country</option>
             <option value="channel" ${state.editorScopeLevel === 'channel' ? 'selected' : ''}>channel</option>
           </select>
-          <input type="text" data-editor-input="editorScopeValue" value="${esc(state.editorScopeValue)}" placeholder="US / eu / web">
+          <input type="text" data-editor-input="editorScopeValue" value="${esc(state.editorScopeValue)}" placeholder="${esc(g.editorScopePlaceholder)}">
         </div>
       </div>
       <div class="control-group grow">
-        <label>Proposed JSON Value</label>
+        <label>${esc(g.editorValue)}</label>
         <input type="text" class="mono" data-editor-input="editorValueText" value="${esc(state.editorValueText)}">
       </div>
       <div class="control-group align-end">
-        <button class="btn btn-primary" data-action="apply-live-edit">Simulate Blast Radius</button>
+        <button class="btn btn-primary" data-action="apply-live-edit">${esc(g.simulateBtn)}</button>
       </div>
     </div>
     ${state.editorError ? `<div class="alert alert-fail">${esc(state.editorError)}</div>` : ''}
+    ${state.guardrailNotice ? `<div class="alert alert-pass">${esc(state.guardrailNotice)}</div>` : ''}
   </section>
 
   <section class="kpi-grid">
     <div class="kpi-card ${diff.changed_cells > 0 ? 'kpi-info' : ''}">
-      <div class="kpi-label">Matrix Cells Impacted</div>
+      <div class="kpi-label">${esc(g.kpiImpacted)}</div>
       <div class="kpi-value">${diff.changed_cells} / ${diff.total_cells}</div>
-      <div class="kpi-sub">5 Markets × 3 Industries × 2 Channels</div>
+      <div class="kpi-sub">${esc(g.kpiImpactedSub)}</div>
     </div>
     <div class="kpi-card ${diff.critical_cells_touched > 0 ? 'kpi-warn' : 'kpi-pass'}">
-      <div class="kpi-label">Critical (Money/Safety/Privacy)</div>
-      <div class="kpi-value">${diff.critical_cells_touched} cells</div>
-      <div class="kpi-sub">High-tier cells: ${diff.high_cells_touched}</div>
+      <div class="kpi-label">${esc(g.kpiCritical)}</div>
+      <div class="kpi-value">${diff.critical_cells_touched}</div>
+      <div class="kpi-sub">${esc(g.kpiCriticalSub(diff.high_cells_touched))}</div>
     </div>
     <div class="kpi-card ${diff.silent_200_count > 0 ? 'kpi-fail' : 'kpi-pass'}">
-      <div class="kpi-label">Silent 200-OK Breaks</div>
-      <div class="kpi-value">${diff.silent_200_count} cells</div>
-      <div class="kpi-sub">${diff.silent_200_count > 0 ? 'Blocked before Canary' : 'Zero protocol breaks'}</div>
+      <div class="kpi-label">${esc(g.kpiSilent)}</div>
+      <div class="kpi-value">${diff.silent_200_count}</div>
+      <div class="kpi-sub">${esc(diff.silent_200_count > 0 ? g.kpiSilentBad : g.kpiSilentOk)}</div>
     </div>
-    <div class="kpi-card ${lint.passed ? 'kpi-pass' : 'kpi-fail'}">
-      <div class="kpi-label">Linter &amp; ACL Gate</div>
-      <div class="kpi-value">${lint.passed ? 'APPROVED FOR REVIEW' : `BLOCKED (${lint.error_count} err)`}</div>
-      <div class="kpi-sub">Affected markets: ${esc(diff.affected_markets.join(', ') || 'none')}</div>
+    <div class="kpi-card ${report.passed ? 'kpi-pass' : 'kpi-fail'}">
+      <div class="kpi-label">${esc(g.kpiGate)}</div>
+      <div class="kpi-value">${report.passed ? esc(g.kpiGateApproved) : esc(g.kpiGateBlocked(report.error_count))}</div>
+      <div class="kpi-sub">${esc(g.kpiGateSub(diff.affected_markets.join(', ') || (state.lang === 'zh' ? '无' : 'none')))}</div>
+    </div>
+    <div class="kpi-card ${report.scorecard.max_explanation_cost > 20 ? 'kpi-fail' : 'kpi-pass'}">
+      <div class="kpi-label">${esc(g.kpiCostLabel)}</div>
+      <div class="kpi-value">${report.scorecard.max_explanation_cost} / 20</div>
+      <div class="kpi-sub">${esc(report.scorecard.max_explanation_cost > 20 ? g.kpiCostBad : g.kpiCostOk)}</div>
     </div>
   </section>
 
   <section class="panel">
     <div class="panel-header">
       <div>
-        <h2>Blast-Radius Matrix (Market × Industry × Channel)</h2>
-        <p class="muted">Click any cell to inspect exact Before vs. After config values, blocked expansions, and Silent 200-OK contract diagnostics.</p>
+        <h2>${esc(g.matrixTitle)}</h2>
+        <p class="muted">${esc(g.matrixSub)}</p>
       </div>
     </div>
     <div class="table-wrap">
       <table class="matrix-table">
         <thead>
           <tr>
-            <th>Market</th>
+            <th>${esc(g.colMarket)}</th>
             ${columns.map((col) => `<th>${esc(col.label)}</th>`).join('')}
           </tr>
         </thead>
@@ -619,15 +692,15 @@ function renderDiffTab(): string {
                           : 'cell-unchanged';
                     const summary =
                       cell.silent_200_errors.length > 0
-                        ? 'SILENT 200-OK'
+                        ? g.statusSilent200
                         : cell.changed
-                          ? `${cell.key_diffs.length} diff (${cell.highest_risk_tier})`
-                          : 'Unchanged';
+                          ? g.statusDiff(cell.key_diffs.length, localizeRiskTier(cell.highest_risk_tier, state.lang))
+                          : g.statusUnchanged;
                     const firstBadge =
                       cell.key_diffs[0]?.blocked_additions.length
-                        ? 'Blocked Exp'
+                        ? g.badgeBlockedExp
                         : cell.key_diffs[0]?.lock_reason
-                          ? 'Floor Clamped'
+                          ? g.badgeFloorClamped
                           : '';
                     return `
                       <td>
@@ -651,7 +724,7 @@ function renderDiffTab(): string {
     selectedCellDiff
       ? `<section class="panel">
           <div class="panel-header">
-            <h2>Cell Diff Detail: ${esc(selectedCellDiff.context.country)} / ${esc(selectedCellDiff.context.industry)} / ${esc(selectedCellDiff.context.channel)}</h2>
+            <h2>${esc(g.detailTitle)}: ${esc(selectedCellDiff.context.country)} / ${esc(localizeIndustry(selectedCellDiff.context.industry, state.lang))} / ${esc(selectedCellDiff.context.channel.toUpperCase())}</h2>
           </div>
           ${
             selectedCellDiff.silent_200_errors.length > 0
@@ -660,15 +733,15 @@ function renderDiffTab(): string {
           }
           ${
             selectedCellDiff.key_diffs.length === 0
-              ? '<p class="muted">No key values changed for this context cell.</p>'
+              ? `<p class="muted">${esc(g.detailNoDiff)}</p>`
               : `<div class="table-wrap"><table class="config-table">
                   <thead>
                     <tr>
-                      <th>Key</th>
-                      <th>Risk</th>
-                      <th>Before (Baseline)</th>
-                      <th>After (Proposed)</th>
-                      <th>Guardrail Notes</th>
+                      <th>${esc(g.colDiffKey)}</th>
+                      <th>${esc(g.colDiffRisk)}</th>
+                      <th>${esc(g.colDiffBefore)}</th>
+                      <th>${esc(g.colDiffAfter)}</th>
+                      <th>${esc(g.colDiffNotes)}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -677,13 +750,13 @@ function renderDiffTab(): string {
                         (kd) => `
                         <tr>
                           <td class="mono">${esc(kd.key)}</td>
-                          <td><span class="badge risk-${kd.risk_tier}">${esc(kd.blast_radius)}</span></td>
+                          <td><span class="badge risk-${kd.risk_tier}">${esc(localizeBlastRadius(kd.blast_radius, state.lang))}</span></td>
                           <td class="mono val-before">${esc(formatVal(kd.before))}<br><span class="muted">${esc(kd.winning_scope_before)}</span></td>
                           <td class="mono val-after">${esc(formatVal(kd.after))}<br><span class="muted">${esc(kd.winning_scope_after)}</span></td>
                           <td>
-                            ${kd.blocked_additions.length > 0 ? `<div class="badge risk-critical">Blocked expansion: ${esc(kd.blocked_additions.join(', '))}</div>` : ''}
-                            ${kd.lock_reason ? `<div class="badge strategy-locked_floor">${esc(kd.lock_reason)}</div>` : ''}
-                            ${kd.blocked_additions.length === 0 && !kd.lock_reason ? '<span class="muted">Clean diff</span>' : ''}
+                            ${kd.blocked_additions.length > 0 ? `<div class="badge risk-critical">${esc(g.noteBlockedExp(kd.blocked_additions.join(', ')))}</div>` : ''}
+                            ${kd.lock_reason ? `<div class="badge strategy-locked_floor">${esc(localizeLockReason(kd.lock_reason, state.lang))}</div>` : ''}
+                            ${kd.blocked_additions.length === 0 && !kd.lock_reason ? `<span class="muted">${esc(g.noteCleanDiff)}</span>` : ''}
                           </td>
                         </tr>`,
                       )
@@ -693,74 +766,32 @@ function renderDiffTab(): string {
           }
         </section>`
       : ''
-  }`;
-}
-
-function renderLinterTab(): string {
-  const report = lintConfiguration(registry, state.linterRules);
-  const topCosts = [...report.explanation_costs]
-    .sort((a, b) => b.total_score - a.total_score)
-    .slice(0, 8);
-
-  return `
-  <section class="panel controls-panel">
-    <div class="preset-bar">
-      <span class="preset-label">Test Rule Sets:</span>
-      <button class="pill-btn ${state.linterScenario === 'shadow_tx' ? 'active' : ''}" data-linter-preset="shadow_tx">Inject Shadow-Transaction (Cost=48)</button>
-      <button class="pill-btn ${state.linterScenario === 'silent_200' ? 'active' : ''}" data-linter-preset="silent_200">Inject Silent 200-OK Price Drop</button>
-      <button class="pill-btn ${state.linterScenario === 'cross_domain' ? 'active' : ''}" data-linter-preset="cross_domain">Inject Cross-Domain + Floor Attack</button>
-      <button class="pill-btn ${state.linterScenario === 'uk_payment_narrowing' ? 'active' : ''}" data-linter-preset="uk_payment_narrowing">Floor Downgrade Attempt</button>
-      <button class="pill-btn ${state.linterScenario === 'baseline' ? 'active' : ''}" data-linter-preset="baseline">Restore Healthy Baseline</button>
-    </div>
-    ${state.customLinterNotice ? `<div class="alert alert-pass">${esc(state.customLinterNotice)}</div>` : ''}
-  </section>
-
-  <section class="kpi-grid">
-    <div class="kpi-card ${report.passed ? 'kpi-pass' : 'kpi-fail'}">
-      <div class="kpi-label">Boundary Gate Status</div>
-      <div class="kpi-value">${report.passed ? 'PASSED' : 'REJECTED'}</div>
-      <div class="kpi-sub">${report.error_count} error(s), ${report.warning_count} warning(s)</div>
-    </div>
-    <div class="kpi-card ${report.scorecard.max_explanation_cost > 20 ? 'kpi-fail' : 'kpi-pass'}">
-      <div class="kpi-label">Peak Explanation Cost</div>
-      <div class="kpi-value">${report.scorecard.max_explanation_cost} / 20</div>
-      <div class="kpi-sub">${report.scorecard.max_explanation_cost > 20 ? 'Move to Plugin / Domain Service' : 'Within declarative budget'}</div>
-    </div>
-    <div class="kpi-card ${report.scorecard.cross_domain_violations > 0 ? 'kpi-fail' : 'kpi-pass'}">
-      <div class="kpi-label">Domain ACL Violations</div>
-      <div class="kpi-value">${report.scorecard.cross_domain_violations}</div>
-      <div class="kpi-sub">Cross-domain direct writes</div>
-    </div>
-    <div class="kpi-card kpi-info">
-      <div class="kpi-label">Shared-Core Promotion Queue</div>
-      <div class="kpi-value">${report.promotion_candidates.length} ready</div>
-      <div class="kpi-sub">Regional overrides: ${report.scorecard.regional_override_count}</div>
-    </div>
-  </section>
+  }
 
   <div class="split-layout">
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h2>Static Boundary Diagnostics &amp; Triage</h2>
-          <p class="muted">Detects shadow transaction math, Silent 200-OK contract drops, cross-domain ACL breaches, missing TTL/owners, and raw attribute leaks.</p>
+          <h2>${esc(g.linterTitle)}</h2>
+          <p class="muted">${esc(g.linterSub)}</p>
         </div>
       </div>
       <div class="diag-list">
         ${report.diagnostics
-          .map(
-            (d) => `
+          .map((d) => {
+            const loc = localizeDiagnostic(d, state.lang);
+            return `
             <div class="diag-card sev-${d.severity}">
               <div class="diag-head">
                 <span class="badge sev-badge-${d.severity}">${d.severity.toUpperCase()}</span>
                 <strong class="mono">${esc(d.code)}</strong>
                 <span class="mono muted">${esc(d.key)}</span>
-                ${d.triage_target ? `<span class="badge triage-badge">Triage &rarr; ${esc(d.triage_target)}</span>` : ''}
+                ${d.triage_target ? `<span class="badge triage-badge">${esc(g.triageLabel)} ${esc(d.triage_target)}</span>` : ''}
               </div>
-              <p class="diag-msg">${esc(d.message)}</p>
-              <p class="diag-fix"><strong>Remediation:</strong> ${esc(d.remediation)}</p>
-            </div>`,
-          )
+              <p class="diag-msg">${esc(loc.message)}</p>
+              <p class="diag-fix"><strong>${esc(g.remediationLabel)}</strong> ${esc(loc.remediation)}</p>
+            </div>`;
+          })
           .join('')}
       </div>
     </section>
@@ -768,19 +799,19 @@ function renderLinterTab(): string {
     <aside class="panel">
       <div class="panel-header">
         <div>
-          <h2>Explanation Cost Scorer (Threshold = 20)</h2>
-          <p class="muted">Measures condition depth, cross-domain coupling, and expression complexity per rule.</p>
+          <h2>${esc(g.costTitle)}</h2>
+          <p class="muted">${esc(g.costSub)}</p>
         </div>
       </div>
       <div class="table-wrap">
         <table class="config-table">
           <thead>
             <tr>
-              <th>Rule ID</th>
-              <th>Depth</th>
-              <th>X-Dom</th>
-              <th>Expr</th>
-              <th>Total</th>
+              <th>${esc(g.colRuleId)}</th>
+              <th>${esc(g.colDepth)}</th>
+              <th>${esc(g.colXDom)}</th>
+              <th>${esc(g.colExpr)}</th>
+              <th>${esc(g.colTotal)}</th>
             </tr>
           </thead>
           <tbody>
@@ -802,20 +833,20 @@ function renderLinterTab(): string {
 
       <div class="panel-header spaced-top">
         <div>
-          <h3>Shared-Core Promotion Detector (&ge; 3 Markets)</h3>
-          <p class="muted">Identical regional overrides stabilized across &ge; 3 markets promote cleanly into global core.</p>
+          <h3>${esc(g.promoTitle)}</h3>
+          <p class="muted">${esc(g.promoSub)}</p>
         </div>
       </div>
       ${
         report.promotion_candidates.length === 0
-          ? '<p class="muted">All stabilized multi-market rules are already promoted to global core.</p>'
+          ? `<p class="muted">${esc(g.promoEmpty)}</p>`
           : report.promotion_candidates
               .map(
                 (cand) => `
                 <div class="promo-card">
                   <div class="mono"><strong>${esc(cand.key)}</strong> = <code>${esc(formatVal(cand.value))}</code></div>
-                  <div class="muted">Markets (${cand.matching_markets.length}): ${esc(cand.matching_markets.join(', '))}</div>
-                  <button class="btn btn-primary btn-sm" data-promote-key="${esc(cand.key)}">Promote to Global Core</button>
+                  <div class="muted">${esc(g.promoMarkets(cand.matching_markets.length, cand.matching_markets.join(', ')))}</div>
+                  <button class="btn btn-primary btn-sm" data-promote-key="${esc(cand.key)}">${esc(g.promoBtn)}</button>
                 </div>`,
               )
               .join('')
@@ -825,6 +856,7 @@ function renderLinterTab(): string {
 }
 
 function renderReleaseTab(): string {
+  const r = UI_DICT[state.lang].release;
   const release: ReleaseRecord = state.govEngine.getRelease(state.activeReleaseId);
   const activeSnap = state.govEngine.getActiveSnapshot();
   const ofrepBulk = evaluateOfrepBulk(
@@ -838,18 +870,18 @@ function renderReleaseTab(): string {
   return `
   <section class="panel controls-panel">
     <div class="preset-bar">
-      <span class="preset-label">Proposal Scenario:</span>
-      <button class="pill-btn ${state.releasePreset === 'uk_bnpl_rollout' ? 'active' : ''}" data-release-preset="uk_bnpl_rollout">UK BNPL Launch (Critical · 2-Person)</button>
-      <button class="pill-btn ${state.releasePreset === 'jp_date_low' ? 'active' : ''}" data-release-preset="jp_date_low">JP Date Format Copy (Low Risk · 1-Person)</button>
-      <button class="pill-btn ${state.releasePreset === 'silent_200' ? 'active' : ''}" data-release-preset="silent_200">Silent 200-OK Card (Auto-Rejected)</button>
+      <span class="preset-label">${esc(r.presetsLabel)}</span>
+      <button class="pill-btn ${state.releasePreset === 'uk_bnpl_rollout' ? 'active' : ''}" data-release-preset="uk_bnpl_rollout">${esc(r.presetLabels.uk_bnpl_rollout)}</button>
+      <button class="pill-btn ${state.releasePreset === 'jp_date_low' ? 'active' : ''}" data-release-preset="jp_date_low">${esc(r.presetLabels.jp_date_low)}</button>
+      <button class="pill-btn ${state.releasePreset === 'silent_200' ? 'active' : ''}" data-release-preset="silent_200">${esc(r.presetLabels.silent_200)}</button>
     </div>
   </section>
 
   <section class="panel">
     <div class="panel-header">
       <div>
-        <h2>Unpaywalled 10-State Release State Machine</h2>
-        <p class="muted">Release <strong>${esc(release.release_id)}</strong> — ${esc(release.title)} · Risk: <span class="badge risk-${release.risk_tier}">${esc(release.risk_tier)}</span> · Two-Person Required: <strong>${release.requires_two_person_approval ? 'YES' : 'NO'}</strong></p>
+        <h2>${esc(r.title)}</h2>
+        <p class="muted">${esc(r.releaseLabel)} <strong>${esc(release.release_id)}</strong> — ${esc(release.title)} · ${esc(r.riskLabel)} <span class="badge risk-${release.risk_tier}">${esc(localizeRiskTier(release.risk_tier, state.lang))}</span> · ${esc(r.twoPersonLabel)} <strong>${release.requires_two_person_approval ? esc(r.yes) : esc(r.no)}</strong></p>
       </div>
     </div>
 
@@ -857,7 +889,7 @@ function renderReleaseTab(): string {
       ${RELEASE_STATES.map((st) => {
         const isCurrent = release.state === st;
         const isTerminalWarn = st === 'Rejected' || st === 'RolledBack';
-        return `<div class="state-node ${isCurrent ? (isTerminalWarn ? 'current-warn' : 'current') : ''}">${esc(st)}</div>`;
+        return `<div class="state-node ${isCurrent ? (isTerminalWarn ? 'current-warn' : 'current') : ''}">${esc(localizeReleaseState(st, state.lang))}</div>`;
       }).join('')}
     </div>
 
@@ -868,30 +900,30 @@ function renderReleaseTab(): string {
     }
 
     <div class="action-bar">
-      <button class="btn btn-primary" data-gov="validate" ${!allowed.includes('Validating') ? 'disabled' : ''}>1. Submit &rarr; Validating</button>
-      <button class="btn btn-ghost" data-gov="agent-approve" ${release.state !== 'PendingReview' ? 'disabled' : ''}>Test Agent Approval (Must Block)</button>
-      <button class="btn btn-primary" data-gov="approve-domain" ${release.state !== 'PendingReview' || Boolean(release.approvals.domain_owner) ? 'disabled' : ''}>2a. Domain Owner Sign-Off</button>
-      <button class="btn btn-primary" data-gov="approve-region" ${release.state !== 'PendingReview' || !release.requires_two_person_approval || Boolean(release.approvals.regional_lead) ? 'disabled' : ''}>2b. Regional Lead Sign-Off</button>
-      <button class="btn btn-primary" data-gov="rollout" ${!allowed.includes('Canary') ? 'disabled' : ''}>3. Rollout Canary (10%)</button>
-      <button class="btn btn-pass" data-gov="canary-pass" ${release.state !== 'Canary' ? 'disabled' : ''}>4a. Canary Pass &rarr; Active</button>
-      <button class="btn btn-danger" data-gov="canary-fail" ${release.state !== 'Canary' ? 'disabled' : ''}>4b. Inject Silent-200 Drop &rarr; Auto Rollback</button>
-      <button class="btn btn-danger" data-gov="rollback" ${!allowed.includes('RolledBack') ? 'disabled' : ''}>Instant Snapshot Rollback</button>
-      <button class="btn btn-ghost" data-gov="revise" ${!allowed.includes('Draft') ? 'disabled' : ''}>Revise &rarr; Draft</button>
+      <button class="btn btn-primary" data-gov="validate" ${!allowed.includes('Validating') ? 'disabled' : ''}>${esc(r.btnValidate)}</button>
+      <button class="btn btn-ghost" data-gov="agent-approve" ${release.state !== 'PendingReview' ? 'disabled' : ''}>${esc(r.btnAgentApprove)}</button>
+      <button class="btn btn-primary" data-gov="approve-domain" ${release.state !== 'PendingReview' || Boolean(release.approvals.domain_owner) ? 'disabled' : ''}>${esc(r.btnApproveDomain)}</button>
+      <button class="btn btn-primary" data-gov="approve-region" ${release.state !== 'PendingReview' || !release.requires_two_person_approval || Boolean(release.approvals.regional_lead) ? 'disabled' : ''}>${esc(r.btnApproveRegion)}</button>
+      <button class="btn btn-primary" data-gov="rollout" ${!allowed.includes('Canary') ? 'disabled' : ''}>${esc(r.btnRollout)}</button>
+      <button class="btn btn-pass" data-gov="canary-pass" ${release.state !== 'Canary' ? 'disabled' : ''}>${esc(r.btnCanaryPass)}</button>
+      <button class="btn btn-danger" data-gov="canary-fail" ${release.state !== 'Canary' ? 'disabled' : ''}>${esc(r.btnCanaryFail)}</button>
+      <button class="btn btn-danger" data-gov="rollback" ${!allowed.includes('RolledBack') ? 'disabled' : ''}>${esc(r.btnRollback)}</button>
+      <button class="btn btn-ghost" data-gov="revise" ${!allowed.includes('Draft') ? 'disabled' : ''}>${esc(r.btnRevise)}</button>
     </div>
 
     <div class="approval-badges">
-      <span>Domain Owner Approval: <strong>${esc(release.approvals.domain_owner?.actor_id ?? 'Pending')}</strong></span>
-      <span>Regional Lead Approval: <strong>${release.requires_two_person_approval ? esc(release.approvals.regional_lead?.actor_id ?? 'Pending') : 'Not required (low risk)'}</strong></span>
-      <span>Target Snapshot: <code class="mono">${esc(release.snapshot_hash.slice(0, 12))}</code></span>
-      <span>Active Production Snapshot: <code class="mono">${esc(activeSnap?.snapshot_hash.slice(0, 12) ?? 'none')}</code></span>
-      ${release.rollback_mttr_ms ? `<span class="badge risk-high">Rollback MTTR: ${release.rollback_mttr_ms}ms</span>` : ''}
+      <span>${esc(r.domainApprovalLabel)} <strong>${esc(release.approvals.domain_owner?.actor_id ?? r.pending)}</strong></span>
+      <span>${esc(r.regionalApprovalLabel)} <strong>${release.requires_two_person_approval ? esc(release.approvals.regional_lead?.actor_id ?? r.pending) : esc(r.notRequiredLow)}</strong></span>
+      <span>${esc(r.targetSnapshot)} <code class="mono">${esc(release.snapshot_hash.slice(0, 12))}</code></span>
+      <span>${esc(r.activeSnapshot)} <code class="mono">${esc(activeSnap?.snapshot_hash.slice(0, 12) ?? r.none)}</code></span>
+      ${release.rollback_mttr_ms ? `<span class="badge risk-high">${esc(r.rollbackMttr(release.rollback_mttr_ms))}</span>` : ''}
     </div>
   </section>
 
   <div class="split-layout">
     <section class="panel">
       <div class="panel-header">
-        <h2>Immutable Governance Audit Trail</h2>
+        <h2>${esc(r.auditTitle)}</h2>
       </div>
       <div class="audit-list">
         ${release.audit_trail
@@ -902,7 +934,7 @@ function renderReleaseTab(): string {
                 <span class="mono"><strong>${esc(ev.from ?? 'START')} &rarr; ${esc(ev.to)}</strong></span>
                 <span class="badge">${esc(ev.actor_id)} (${esc(ev.actor_role)})</span>
               </div>
-              <div class="audit-note">${esc(ev.note)}</div>
+              <div class="audit-note">${esc(localizeAuditNote(ev, state.lang))}</div>
             </div>`,
           )
           .join('')}
@@ -912,11 +944,11 @@ function renderReleaseTab(): string {
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h2>Active Snapshot &rarr; OpenFeature / OFREP v1 Bridge</h2>
-          <p class="muted">Zero vendor lock-in: live active snapshot compiled to standard OFREP evaluation JSON.</p>
+          <h2>${esc(r.ofrepTitle)}</h2>
+          <p class="muted">${esc(r.ofrepSub)}</p>
         </div>
         <select data-select="ofrepViewCountry">
-          ${ALL_COUNTRIES.map((c) => `<option value="${c}" ${state.ofrepViewCountry === c ? 'selected' : ''}>${c} Web</option>`).join('')}
+          ${ALL_COUNTRIES.map((c) => `<option value="${c}" ${state.ofrepViewCountry === c ? 'selected' : ''}>${c} ${esc(r.ofrepWebSuffix)}</option>`).join('')}
         </select>
       </div>
       <div class="code-box">
@@ -928,19 +960,27 @@ function renderReleaseTab(): string {
 
 function render(): void {
   document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.setAttribute('lang', state.lang === 'zh' ? 'zh-CN' : 'en');
+  document.title = UI_DICT[state.lang].pageTitle;
+
   const app = document.getElementById('app');
   if (!app) return;
 
   let body = '';
   switch (state.tab) {
+    case 'overview':
+      body = renderOverviewTab({
+        registry,
+        lang: state.lang,
+        workedStep: state.workedStep,
+        workedChannel: state.workedChannel,
+      });
+      break;
     case 'explorer':
       body = renderExplorerTab();
       break;
-    case 'diff':
-      body = renderDiffTab();
-      break;
-    case 'linter':
-      body = renderLinterTab();
+    case 'guardrails':
+      body = renderGuardrailsTab();
       break;
     case 'release':
       body = renderReleaseTab();
@@ -952,12 +992,66 @@ function render(): void {
 }
 
 function bindEvents(): void {
+  // Navigation tabs
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) => {
     el.addEventListener('click', () => {
       setTab(el.dataset.tab as TabId);
     });
   });
 
+  // Tab 1 Overview events
+  document.querySelectorAll<HTMLElement>('[data-worked-step]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const raw = el.dataset.workedStep!;
+      state.workedStep = raw === 'all' ? 'all' : Number(raw);
+      render();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-worked-channel]').forEach((el) => {
+    el.addEventListener('click', () => {
+      state.workedChannel = el.dataset.workedChannel as ChannelCode;
+      render();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-load-case]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const preset = getIndustryCaseById(el.dataset.loadCase as IndustryCaseId);
+      const t = preset.resolver_target;
+      state.scenario = t.scenario;
+      state.country = t.country;
+      state.channel = t.channel;
+      state.industry = t.industry;
+      state.user_state = t.user_state;
+      state.campaign_stage = t.campaign_stage;
+      state.domainFilter = 'all';
+      state.selectedKey = t.selectedKey;
+      state.contractTab = t.contractTab;
+      setTab('explorer');
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-load-market]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const country = el.dataset.loadMarket as Exclude<CountryCode, 'GLOBAL'>;
+      state.scenario = 'baseline';
+      state.country = country;
+      state.channel = 'web';
+      state.industry = 'retail';
+      state.user_state = 'anonymous';
+      state.campaign_stage = 'baseline';
+      state.domainFilter = 'all';
+      state.selectedKey =
+        country === 'JP'
+          ? 'commerce.fraud.verification_floor'
+          : 'commerce.payment.allowed_methods';
+      state.contractTab = 'provenance';
+      setTab('explorer');
+    });
+  });
+
+  // Tab 2 Explorer events
   document.querySelectorAll<HTMLElement>('[data-country]').forEach((el) => {
     el.addEventListener('click', () => {
       state.country = el.dataset.country as Exclude<CountryCode, 'GLOBAL'>;
@@ -977,8 +1071,14 @@ function bindEvents(): void {
       const k = el.dataset.select!;
       if (k === 'industry') state.industry = el.value as IndustryCode;
       if (k === 'user_state') state.user_state = el.value as UserStateCode;
+      if (k === 'campaign_stage') state.campaign_stage = el.value as CampaignStage;
       if (k === 'domainFilter') state.domainFilter = el.value as 'all' | DomainName;
-      if (k === 'scenario') state.scenario = el.value as DemoScenarioId;
+      if (k === 'scenario') {
+        state.scenario = el.value as DemoScenarioId;
+        if (state.scenario === 'uk_payment_narrowing' || state.scenario === 'shadow_tx') {
+          state.campaign_stage = 'flash_sale';
+        }
+      }
       if (k === 'ofrepViewCountry') {
         state.ofrepViewCountry = el.value as Exclude<CountryCode, 'GLOBAL'>;
       }
@@ -1000,12 +1100,13 @@ function bindEvents(): void {
     });
   });
 
-  // Tab 2 events
-  document.querySelectorAll<HTMLElement>('[data-diff-preset]').forEach((el) => {
+  // Tab 3 Guardrails & Blast-Radius events
+  document.querySelectorAll<HTMLElement>('[data-guardrail-preset]').forEach((el) => {
     el.addEventListener('click', () => {
-      const preset = el.dataset.diffPreset as AppState['diffPreset'];
-      state.diffPreset = preset;
+      const preset = el.dataset.guardrailPreset as AppState['guardrailPreset'];
+      state.guardrailPreset = preset;
       state.editorError = null;
+      state.guardrailNotice = null;
       state.selectedMatrixCellIdx = null;
       if (preset === 'promoted') {
         const res = promoteSharedCore(
@@ -1013,9 +1114,9 @@ function bindEvents(): void {
           baseline.rules,
           'commerce.refund.auto_approve_window_hours',
         );
-        state.customDiffRules = res.updatedRules;
+        state.guardrailRules = res.updatedRules;
       } else if (preset !== 'custom') {
-        state.customDiffRules = getDemoScenario(preset).rules;
+        state.guardrailRules = getDemoScenario(preset).rules;
       }
       render();
     });
@@ -1047,35 +1148,29 @@ function bindEvents(): void {
     });
   });
 
-  // Tab 3 events
-  document.querySelectorAll<HTMLElement>('[data-linter-preset]').forEach((el) => {
-    el.addEventListener('click', () => {
-      const p = el.dataset.linterPreset as DemoScenarioId;
-      state.linterScenario = p;
-      state.linterRules = getDemoScenario(p).rules;
-      state.customLinterNotice = null;
-      render();
-    });
-  });
-
   document.querySelectorAll<HTMLElement>('[data-promote-key]').forEach((el) => {
     el.addEventListener('click', () => {
       const key = el.dataset.promoteKey!;
-      const res = promoteSharedCore(registry, state.linterRules, key);
+      const res = promoteSharedCore(registry, state.guardrailRules, key);
       if (res.promoted) {
-        state.linterRules = res.updatedRules;
-        state.customLinterNotice = `Promoted "${key}" across [${res.promoted.matching_markets.join(', ')}] into global core — retired ${res.promoted.matching_rule_ids.length} regional override(s).`;
+        state.guardrailRules = res.updatedRules;
+        state.guardrailPreset = 'custom';
+        state.guardrailNotice = UI_DICT[state.lang].guardrails.promoNotice(
+          key,
+          res.promoted.matching_markets.join(', '),
+          res.promoted.matching_rule_ids.length,
+        );
         render();
       }
     });
   });
 
-  // Tab 4 events
+  // Tab 4 Release events
   document.querySelectorAll<HTMLElement>('[data-release-preset]').forEach((el) => {
     el.addEventListener('click', () => {
       const p = el.dataset.releasePreset as AppState['releasePreset'];
       state.releasePreset = p;
-      const fresh = createInitialGovernanceEngine(p);
+      const fresh = createInitialGovernanceEngine(p, state.lang);
       state.govEngine = fresh.govEngine;
       state.activeReleaseId = fresh.activeReleaseId;
       state.governanceNotice = null;
@@ -1086,6 +1181,7 @@ function bindEvents(): void {
   document.querySelectorAll<HTMLElement>('[data-gov]').forEach((el) => {
     el.addEventListener('click', () => {
       const action = el.dataset.gov!;
+      const rn = UI_DICT[state.lang].release.notices;
       try {
         switch (action) {
           case 'validate': {
@@ -1097,8 +1193,8 @@ function bindEvents(): void {
             });
             state.governanceNotice =
               rec.state === 'Rejected'
-                ? { kind: 'error', text: `Rejected in Validating: ${rec.rejection_reason}` }
-                : { kind: 'pass', text: `Passed static boundary linter -> ${rec.state}` };
+                ? { kind: 'error', text: rn.rejected(rec.rejection_reason ?? '') }
+                : { kind: 'pass', text: rn.validatedPass(localizeReleaseState(rec.state, state.lang)) };
             break;
           }
           case 'agent-approve': {
@@ -1118,10 +1214,7 @@ function bindEvents(): void {
             });
             state.governanceNotice = {
               kind: 'info',
-              text:
-                rec.state === 'Scheduled'
-                  ? 'Low-risk single-person approval satisfied -> Scheduled.'
-                  : 'Domain Owner approved. Awaiting distinct Regional Lead sign-off.',
+              text: rec.state === 'Scheduled' ? rn.lowRiskScheduled : rn.awaitingRegional,
             };
             break;
           }
@@ -1134,7 +1227,7 @@ function bindEvents(): void {
             });
             state.governanceNotice = {
               kind: 'pass',
-              text: 'Two-person approval complete (alice.commerce + claire.eu) -> Scheduled.',
+              text: rn.twoPersonComplete,
             };
             break;
           }
@@ -1146,7 +1239,7 @@ function bindEvents(): void {
             );
             state.governanceNotice = {
               kind: 'info',
-              text: 'Canary live at 10% traffic; monitoring 5xx and HTTP-200 silent price drops.',
+              text: rn.canaryLive,
             };
             break;
           }
@@ -1164,7 +1257,7 @@ function bindEvents(): void {
             );
             state.governanceNotice = {
               kind: 'pass',
-              text: 'All Canary guardrails passed (0 silent-200 drops) -> Promoted to Active!',
+              text: rn.canaryPassed,
             };
             break;
           }
@@ -1182,7 +1275,7 @@ function bindEvents(): void {
             );
             state.governanceNotice = {
               kind: 'error',
-              text: `Canary Guardrail Triggered (17 HTTP-200 silent price drops despite 0.03% 5xx) -> Deterministic Rollback in ${rec.rollback_mttr_ms}ms!`,
+              text: rn.canaryBreach(rec.rollback_mttr_ms ?? 1),
             };
             break;
           }
@@ -1194,7 +1287,7 @@ function bindEvents(): void {
             );
             state.governanceNotice = {
               kind: 'error',
-              text: `Rolled back to immutable baseline snapshot in ${rec.rollback_mttr_ms}ms.`,
+              text: rn.manualRollback(rec.rollback_mttr_ms ?? 1),
             };
             break;
           }
@@ -1208,7 +1301,7 @@ function bindEvents(): void {
             });
             state.governanceNotice = {
               kind: 'info',
-              text: 'Reopened in Draft with clean rules.',
+              text: rn.revisedDraft,
             };
             break;
           }
@@ -1230,16 +1323,37 @@ function bindEvents(): void {
       if (action === 'toggle-theme') {
         state.theme = state.theme === 'light' ? 'dark' : 'light';
         render();
+      } else if (action === 'toggle-lang') {
+        setLang(state.lang === 'en' ? 'zh' : 'en');
+      } else if (action === 'jump-uk-worked') {
+        state.scenario = 'baseline';
+        state.country = 'UK';
+        state.channel = state.workedChannel;
+        state.industry = 'retail';
+        state.user_state = 'anonymous';
+        state.campaign_stage = 'baseline';
+        state.domainFilter = 'all';
+        state.selectedKey = 'commerce.payment.allowed_methods';
+        state.contractTab = 'provenance';
+        setTab('explorer');
       } else if (action === 'reset-all') {
+        state.workedStep = 'all';
+        state.workedChannel = 'web';
         state.scenario = 'baseline';
         state.country = 'UK';
         state.channel = 'web';
-        state.diffPreset = 'uk_payment_narrowing';
-        state.customDiffRules = getDemoScenario('uk_payment_narrowing').rules;
-        state.linterScenario = 'shadow_tx';
-        state.linterRules = getDemoScenario('shadow_tx').rules;
-        state.customLinterNotice = null;
-        const fresh = createInitialGovernanceEngine(state.releasePreset);
+        state.industry = 'retail';
+        state.user_state = 'anonymous';
+        state.campaign_stage = 'baseline';
+        state.domainFilter = 'all';
+        state.selectedKey = 'commerce.payment.allowed_methods';
+        state.contractTab = 'provenance';
+        state.guardrailPreset = 'silent_200';
+        state.guardrailRules = getDemoScenario('silent_200').rules;
+        state.selectedMatrixCellIdx = null;
+        state.editorError = null;
+        state.guardrailNotice = null;
+        const fresh = createInitialGovernanceEngine(state.releasePreset, state.lang);
         state.govEngine = fresh.govEngine;
         state.activeReleaseId = fresh.activeReleaseId;
         state.governanceNotice = null;
@@ -1248,7 +1362,8 @@ function bindEvents(): void {
         try {
           const parsedVal = JSON.parse(state.editorValueText) as ConfigValue;
           state.editorError = null;
-          state.diffPreset = 'custom';
+          state.guardrailNotice = null;
+          state.guardrailPreset = 'custom';
           state.selectedMatrixCellIdx = null;
           const liveRule: ConfigRule = {
             id: `live-edit-${Date.now()}`,
@@ -1264,9 +1379,9 @@ function bindEvents(): void {
             rationale: 'Live interactive blast-radius simulation rule.',
             hits_30d: 100,
           };
-          state.customDiffRules = [...baseline.rules, liveRule];
+          state.guardrailRules = [...baseline.rules, liveRule];
         } catch (err) {
-          state.editorError = `Invalid JSON value: ${err instanceof Error ? err.message : String(err)}`;
+          state.editorError = `${UI_DICT[state.lang].guardrails.invalidJson}: ${err instanceof Error ? err.message : String(err)}`;
         }
         render();
       }
@@ -1276,6 +1391,7 @@ function bindEvents(): void {
 
 window.addEventListener('popstate', () => {
   state.tab = getTabFromUrl();
+  state.lang = getLangFromUrl();
   render();
 });
 

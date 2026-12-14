@@ -10,6 +10,7 @@ relatedQueries:
   - "防止配置系统变成影子交易引擎"
   - "开源配置治理与 LaunchDarkly 对比"
 createdAt: 2026-12-14
+updatedAt: 2026-12-14
 locale: zh-CN
 translationStatus: original
 status: active
@@ -21,11 +22,13 @@ translationKey: 2026/12/domain-config-engine
 
 做跨国家、多业务域系统时，最初几乎没有团队会立项做一个“配置引擎”。问题往往是从某个页面多了一个 `if country == UK and channel == web` 开始的：页面写一遍，搜索排序写一遍，交易算价和风控再写一遍，增长活动又叠一层临时例外。改一个字段时服务监控全绿、HTTP 响应 200 OK，第二天却发现某一端商品卡片把价格字段抹掉了，或者增长实验把高风险地区的 3DS 校验底线悄悄拉低了。
 
-把之前两篇设计笔记（[《让差异停留在配置层：多业务域平台的架构设计》](/writing/2026/08/configuration-driven-multi-domain-platform/) 与 [《共享核心与本地变化：多地区系统怎样演进》](/writing/2023/03/shared-core-and-local-variation/)）里的边界判断收拢下来后，我写了一套可本地运行的配置引擎与静态沙盒浏览器：[domain-config-engine](https://github.com/Liyuk/domain-config-engine)。仓库采用 Node 24 原生工具链和严格 TypeScript 编写，保持零第三方运行时依赖，把四层边界、继承溯源、静态边界检查和 10 状态发布流放进同一个可验证内核里。
+把之前两篇设计笔记（[《让差异停留在配置层：多业务域平台的架构设计》](/writing/2026/08/configuration-driven-multi-domain-platform/) 与 [《共享核心与本地变化：多地区系统怎样演进》](/writing/2023/03/shared-core-and-local-variation/)）里的边界判断收拢下来后，我写了一套可本地运行的配置引擎与中英双语沙盒浏览器：[domain-config-engine](https://github.com/Liyuk/domain-config-engine)。仓库采用 Node 24 原生工具链和严格 TypeScript 编写，保持零第三方运行时依赖，把四段式数据模型、真实行业案例基准、继承溯源、静态边界检查和 10 状态发布流放进同一个可验证内核里。
 
-## 四层边界与一次解析的架构取舍
+## 四段式数据模型与一次解析的架构取舍
 
-如果只看“把不同地区的规则存下来”，一张扁平 KV 表或 JSON 配置库也能跑通。真正把多域系统拖垮的，是同一个键空间里同时混进了“功能开没开”“交易怎么算”“前端放哪几个字段”和“跨系统按什么顺序调”。因此我把内核拆成了四层隔离与一条单向治理链路：
+如果只看“把不同地区的规则存下来”，一张扁平 KV 表或 JSON 配置库也能跑通。真正把多域系统拖垮的，是同一个键空间里同时混进了“功能开没开”“交易怎么算”“前端放哪几个字段”和“跨系统按什么顺序调”。因此我把内核拆成了四段式求值模型：
+
+`作用域层级 (global → region → country → channel)` × `四层语义隔离 (Capability / BusinessPolicy / Presentation / Orchestration)` × `四种合并策略 (override / additive_union / restricted_intersect / locked_floor)` → `解析结果 + 逐层溯源瀑布 + 无节点 ID 消费契约 DTO`
 
 ```mermaid
 flowchart TB
@@ -62,13 +65,21 @@ flowchart TB
 
 围绕这张结构，有几个工程决定和常见特性开关或配置中心刻意反着走：
 
-**用四层强类型注册表替代扁平 JSON 开关，用 `restricted_intersect` 与 `locked_floor` 替代单一覆盖。** 在 `src/layers/registry.ts` 里，每个键在注册时就必须声明归属域（`commerce | search | growth | operations | content`）、所属层级、合并策略、复核 TTL 与爆炸半径类别（`money | entitlement | safety | privacy | high_traffic | cosmetic`）。`capability` 层只接受布尔开关，`orchestration` 层只接受有序阶段列表，`presentation` 层在注册期就拒绝定价或结算公式键。更关键的是合并语义：Shopify Markets 公开文档曾明确指出子市场无法从父级加法目录中反向删减条目；引擎里的 `restricted_intersect` 允许子市场合法收窄父级白名单（例如英国从欧盟允许列表里减去 `sepa`），同时把未经授权的扩权项（例如试图塞入 `crypto_voucher`）拦截并记入 `blocked_additions`。对应的，`locked_floor` 确保全局或区域安全底线只能加强（例如日本将 3DS 验证底线提高到 3），不能被促销实验压低到 2 以下。
+**用四层强类型注册表替代扁平 JSON 开关，用 `restricted_intersect` 与 `locked_floor` 替代单一覆盖。** 在 `src/layers/registry.ts` 里，每个键在注册时就必须声明归属域（`commerce | search | growth | operations | content`）、所属层级、合并策略、复核 TTL 与爆炸半径类别（`money | entitlement | safety | privacy | high_traffic | cosmetic`）。`capability` 层只接受布尔开关，`orchestration` 层只接受有序阶段列表，`presentation` 层在注册期就拒绝定价或结算公式键。更关键的是合并语义：`restricted_intersect` 允许子市场合法收窄父级白名单（例如英国从欧盟允许列表里减去 `sepa`），同时把未经授权的扩权项（例如试图塞入 `crypto_voucher`）拦截并记入 `blocked_additions`。对应的，`locked_floor` 确保全局或区域安全底线只能加强（例如日本将 3DS 验证底线提高到 3），不能被促销实验压低到 2 以下。
 
-**下游业务代码只拿 `RuntimeContext` 哈希与消费契约，看不到内部节点 ID。** `src/resolver/` 在入口处把 `(country, industry, channel, user_state, campaign_stage)` 一次性归一化并计算 SHA-256 `context_hash`。治理面板与 `dce resolve --explain` 可以逐层查看 `schema:default -> global -> region -> country -> channel` 的溯源瀑布流；但向领域服务输出的 `projectToDomainConsumer()` 与 `evaluateOfrepBulk()` 会把所有规则 ID 与节点层级完全剥离。这也是借鉴 Shopify 从易碎的单市场 ID 迁移到 `market metafields` 背后的教训——产品代码绝不绑定配置树的内部节点编号。
+**下游业务代码只拿 `RuntimeContext` 哈希与消费契约，看不到内部节点 ID。** `src/resolver/` 在入口处把 `(country, industry, channel, user_state, campaign_stage)` 一次性归一化并计算 SHA-256 `context_hash`。治理面板与 `dce resolve --explain` 可以逐层查看 `schema:default -> global -> region -> country -> channel` 的溯源瀑布流；但向领域服务输出的 `projectToDomainConsumer()` 与 `evaluateOfrepBulk()` 会把所有规则 ID 与节点层级完全剥离——产品代码绝不绑定配置树的内部节点编号。
 
 **用“解释成本门禁”和“200 OK 静默故障检查”提前挡住伪装成配置的业务代码。** `src/guardrails/linter.ts` 不追求图灵完备的规则脚本，反而反过来对每条规则计算“解释成本”（条件深度、跨域引用、耦合字段、表达式运算与外部状态依赖），超过阈值 20 直接拒绝并按差异分流原则建议下沉为插件或领域模型。同时检查器会在 `(市场 × 行业 × 端)` 全矩阵上回放组合结果：一旦出现 `commerce.checkout.enabled = true` 但展示配置把 `price` 或 `currency` 删掉且无回退字段的情况，立刻报出 `DCE_SILENT_200_CONTRACT_DROP`，不等上线变成“服务健康但用户看不见价格”的线上事故。对于在 `>= 3` 个市场稳定出现相同取值的区域例外，引擎会自动标出晋升候选，执行 `dce promote` 收拢进全局核心。
 
-**为什么不直接基于现有特性开关 SaaS 或策略语言拼装，也不手写一套通用配置后台？** 开始动手前，我按 2026 年 12 月可核验的公开资料逐一对照过几条路线：
+## 三个真实行业案例如何落进这套模型
+
+在 `v1.1.0` 中，我把三类公开可核验的真实行业案例直接编进了 [`src/demo/cases.ts`](https://github.com/Liyuk/domain-config-engine/blob/main/src/demo/cases.ts) 与浏览器首页 Tab 1（`?tab=overview`）：
+
+1. **Shopify Markets & Hydrogen 市场继承（`shopify_markets`）：** Shopify 将共享交易核心与请求边界的 `@inContext` 分离，并将币种拆为展示（Presentment）、店铺本位币（Shop）与结算（Settlement）三条账本。然而其官方[市场继承文档](https://shopify.dev/docs/apps/build/markets/market-inheritance)明确记录了“子市场无法从父级加法目录中反向扣减条目”的限制；同时官方也在 API `2025-04` 起弃用单一 `market.id` / `market.handle`（计划 `2027-01` 移除），引导开发者[迁移至 Market Metafields](https://shopify.dev/docs/apps/build/markets/migrate-to-market-metafields)。本引擎直接用 `restricted_intersect` 填补“子市场依法扣减”的缺口，并用剥离规则 ID 的 `DomainConsumerContract` 避免产品代码耦合节点 ID。
+2. **Knight Capital / Slack / LaunchDarkly / Flagsmith 开关失控治理（`flag_sprawl_200`）：** 根据 [SEC Release No. 34-70694](https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf)，2012 年 Knight Capital 因部分服务器部署复用 2003 年遗留开关位，在 45 分钟内发出约 400 万笔错误订单并亏损 4.4–4.6 亿美元；2020 年 Slack 也因回滚开关后残留 HAProxy 状态造成 6 小时中断。现代治理工具（[LaunchDarkly 生命周期与审批](https://launchdarkly.com/docs/home/flags/flag-status)、[Flagsmith 30 天过期检测](https://docs.flagsmith.com/managing-flags/stale-flags)、[OpenFeature / OFREP](https://openfeature.dev/docs/reference/other-technologies/ofrep/)）都在通过“永久 vs 临时分类 + TTL + 审批门控 + 契约化求值”堵住这个洞。本引擎进一步在提交前就通过 `owning_domain`、`ttl_or_review_date` 与 `Explanation Cost <= 20` 阻断“假配置真算价”。
+3. **跨国支付、币种精度、税费与法规底线（`US / UK / JP / ID / DE / SG`）：** 真实出海结算绝非字符串翻译——`JPY` 是 0 位小数币种，而 `IDR` 在 [Adyen](https://docs.adyen.com/development-resources/currency-codes) 按 0 位小数处理、在 [Stripe](https://docs.stripe.com/currencies) 却要求 2 位小数且末两位必须为 `00`；`ACH`（最长 4 个工作日）、`Konbini`（3 天有效期，必须等 `payment_intent.succeeded` 而非 `checkout.session.completed`）与 `SEPA`（T+6 与 8 周无条件拒付窗）均为异步履约状态机；税费上美国遵循 *Wayfair* 经济关联展示税前价，而英国（20% VAT）、日本（10% 含税总额）、新加坡（9% GST）、印尼（11% PPN）与德国（含税 + 30 天前最低价）必须依法展示含税价，并叠加上日本[特定商业交易法](https://cloudnine.llc/blog/tokushoho-disclosure-foreign-sellers)、[欧盟 14 天撤回权及 2026 数字撤回按钮](https://commercraft.com/en/returns-in-e-commerce/)与印尼 `PP 80/2019 / UU PDP` 等不可削弱的 `locked_floor` 与 `additive_union` 披露条款。
+
+**为什么不直接基于现有特性开关 SaaS 或策略语言拼装？** 按 2026 年 12 月可核验的公开资料逐一对照过几条路线：
 
 | 方案 | 协议 / 定价（2026-12） | 真实长处 | 具体落空点 |
 |---|---|---|---|
@@ -79,30 +90,26 @@ flowchart TB
 | **OPA / CUE** | Apache-2.0（Go） | 声明式 Rego 鉴权与非图灵完备格统一校验（CUE）极严谨 | 属于无状态求值器或编译期静态校验器，不负责运行期多市场上下文解析、灰度状态机与瞬时回滚 |
 | **`domain-config-engine`** | **MIT（Node 24 + 严格 TS）** | **四层隔离、交集扣减与底线锁、解释成本门禁、无付费墙 10 状态治理与 OFREP 导出** | 定位本地优先引擎与验证沙盒，不承担全网高可用 Relay 分发或因果实验数仓 |
 
-如果直接拿 Postgres + 几张 Django/Node 表从零手写一个后台，头一周确实很快，但通常到第三个月就会因为缺少 `restricted_intersect`、`locked_floor` 合并契约和事前矩阵 diff，被“某个国家悄悄改坏另一个国家支付列表”的救火工单拖垮。反过来把规则模型做成零运行时依赖的 TypeScript 核心并内联进零 CDN 的单文件 HTML，既能让前端沙盒与后端校验共享同一份计算语义，也方便接进现有 CI 门禁。
+## MECE 四页签双语沙盒与五国数据集走查
 
-## 用一套五国电商平台数据集走一遍
+在 [`src/demo/dataset.ts`](https://github.com/Liyuk/domain-config-engine/blob/main/src/demo/dataset.ts) 里，我用固定种子 `Seed = 20261214` 构造了一个覆盖 **5 个市场（`US / UK / JP / ID / SG`）× 3 类行业（`retail / digital_goods / b2b`）× 2 个端（`app / web`）× 5 个业务域** 的 16 键四层配置集，并在 `v1.1.0` 将浏览器重构为**严格互斥、合集完备（MECE）的四页签中英双语界面**（支持 `?lang=zh|en` 与右上角 `中文 / EN` 一键切换）：
 
-为了避免空谈概念，我在 [`src/demo/dataset.ts`](https://github.com/Liyuk/domain-config-engine/blob/main/src/demo/dataset.ts) 里用固定种子 `Seed = 20261214` 构造了一个覆盖 **5 个市场（`US / UK / JP / ID / SG`）× 3 类行业（`retail / digital_goods / b2b`）× 2 个端（`app / web`）× 5 个业务域** 的 16 键四层配置集，并用 `esbuild` 打包进零外部依赖的静态浏览器 `docs/index.html`。
+![Tab 1 英文首页：30 秒四段式 SVG 数据模型图、合并策略对照与交互推演](./screenshots/hero.png)
 
-![四层配置与继承溯源浏览器：展示英国 Web 端通过 restricted_intersect 从欧盟父级白名单中扣减 SEPA](./screenshots/hero.png)
-*Tab 1（`?tab=explorer`）把 16 个配置键按 Capability、Business Policy、Presentation 与 Orchestration 分组。选中 `commerce.payment.allowed_methods` 时，右侧瀑布流清晰记录了从 `schema:default`（7 种支付工具）经 `region:eu` 收窄为 4 种、再到 `country:UK` 用 `restricted_intersect` 合法减去 `sepa` 得到 `["card", "apple_pay", "paypal"]` 的全过程。同一界面里切换到 `Product Contract DTO` 或 `OFREP v1 Flag` 页签，则能确认业务代码拿到的契约里完全不存在内部规则节点 ID。*
+![Tab 1 中文首页：完整中文化的数据模型、英国结账推演与真实行业案例卡片](./screenshots/hero-zh.png)
+*Tab 1（`?tab=overview`）让工程师在 30 秒内看懂“作用域层级 × 四层语义隔离 × 四种合并策略 → 带溯源单元格与无节点 ID DTO”的全链路，并可通过交互式英国结账推演或一键“载入此案例到解析器”直接跳进 Tab 2 验证真实案例。*
 
-改动哪怕只有一条展示规则，影响面往往跨多个市场与行业。在 Tab 2（`?tab=diff`）里可以实时编辑规则或一键注入预设故障，内核会在 30 个矩阵单元上跑出前后的逐键对比。
+![Tab 2 单次解析与溯源瀑布流：展示英国 Web 端通过 restricted_intersect 从欧盟父级白名单中扣减 SEPA](./screenshots/explorer-provenance.png)
+*Tab 2（`?tab=explorer`）聚焦单个运行时上下文的 16 键四层快照。选中 `commerce.payment.allowed_methods` 时，右侧瀑布流清晰记录了从 `schema:default`（7 种支付工具）经 `region:eu` 收窄为 4 种、再到 `country:UK` 用 `restricted_intersect` 合法减去 `sepa` 得到 `["card", "apple_pay", "paypal"]` 的全过程，并可切换查看 `Product Contract DTO` 与 `OFREP v1 Flag`。*
 
-![爆炸半径矩阵对比视图：一条缺少 price 与 currency 的 Web 卡片配置直接命中全 5 个市场共 15 个 Web 单元的静默故障红线](./screenshots/blast-radius-diff.png)
-*Tab 2（`?tab=diff`）触发“Silent 200-OK Price Drop”预设后，15 个 `App` 单元保持无变化，而 `US / UK / JP / ID / SG` 的全部 15 个 `Web` 单元立刻标红并被 Linter 拦截——服务接口并没有报 500，但缺少降级契约的页面已经把关键价格字段丢掉了。*
+![Tab 3 边界护栏与爆炸半径矩阵：一条缺少 price 与 currency 的 Web 卡片配置直接命中全 5 个市场共 15 个 Web 单元的静默故障红线，并联动展示静态边界诊断](./screenshots/guardrails-diff.png)
+*Tab 3（`?tab=guardrails`）把“爆炸半径矩阵 Diff”和“静态影子交易边界检查器（`dce lint`）”合并到同一护栏工作台：在上方注入故障或实时编辑规则后，既能看到全 30 个 `(市场 × 行业 × 端)` 单元的红绿对比，也能在同一页查看 `Explanation Cost` 评分表、跨领域 ACL 报错与 `>= 3` 市场共享核心晋升队列。*
 
-而在 Tab 3（`?tab=linter`）与 CLI `dce lint` 中，可以看到“配置越界变成代码”是如何被静态量化的。注入一条夹带 `price * (1 - vip_discount) + tax_override` 公式、4 层条件嵌套和原始请求头读取（`req.headers.x_geo_ip`）的规则后，Explanation Cost 直接冲到 **48 / 20**，`DCE_SHADOW_TRANSACTION`、`DCE_RAW_ATTRIBUTE_LEAK` 与 `DCE_EXPLANATION_COST_EXCEEDED` 三条错误同时拦截并建议把行为逻辑迁入插件或领域服务；同时右侧队列会自动标出 `US / UK / SG` 三国同设 24 小时自动退款窗等已跨 3 个市场稳定重复的配置，点一次按钮即可晋升为全局核心，将区域例外数量压下来。
-
-![静态边界检查器：拦截解释成本 48/20 的影子交易公式并列出两个三市场共享核心晋升候选](./screenshots/boundary-linter.png)
-*Tab 3（`?tab=linter`）同时呈现解释成本拆解表、差错分流目标（Triage target）以及可交互执行的共享核心晋升队列。*
-
-在 Tab 4（`?tab=release`）与 `dce release` 命令中，高风险变更必须完整走过 `Draft -> Validating -> PendingReview -> Scheduled -> Canary -> Active`（加上 `Deprecated / Archived / Rejected / RolledBack` 共 10 个状态）。这里我专门加了两条硬护栏：第一，AI Agent 通过 `--mcp` 或 `actor.type === 'agent'` 只能提交停留在 `Draft` 状态的提案，试图直接批复会立刻抛出 `AGENT_APPROVAL_FORBIDDEN`；第二，`money / safety / privacy` 级变更新建发布单后必须由 `domain_owner` 与另一位不同身分的 `regional_lead` 双人签字才能排期。如果 Canary 阶段哪怕 HTTP 5xx 只有 `0.03%`，只要 `silent_200_price_drops > 0` 就会立刻触发 `RolledBack`，在毫秒级恢复上一个不可变 `snapshot_hash`。
+在 Tab 4（`?tab=release`）与 `dce release` 命令中，高风险变更必须完整走过 `Draft -> Validating -> PendingReview -> Scheduled -> Canary -> Active`（加上 `Deprecated / Archived / Rejected / RolledBack` 共 10 个状态）。AI Agent 通过 `--mcp` 或 `actor.type === 'agent'` 只能提交停留在 `Draft` 状态的提案，试图直接批复会立刻抛出 `AGENT_APPROVAL_FORBIDDEN`；`money / safety / privacy` 级变更必须由 `domain_owner` 与另一位不同身分的 `regional_lead` 双人签字才能排期，并在 Canary 期监控 `silent_200_price_drops` 实现毫秒级快照回滚。
 
 ## 当前状态与实际限制
 
-项目目前为 `v1.0.0`（`active` 状态），已通过全部严格 `tsc --noEmit` 检查、23 项 `node --test` 单元测试与 CLI/MCP 集成测试，以及 headless Chromium 在 1440×900 视口下四页签零报错、零横向溢出的交互回归验证。
+项目目前为 `v1.1.0`（`active` 状态），已通过全部严格 `tsc --noEmit` 检查、26 项 `node --test` 单元测试与 CLI/MCP 集成测试，以及 headless Chromium 在 1440×900 视口下中英文双语、四页签零报错、零横向溢出的交互回归验证。
 
 不过从真实生产落地来看，这个版本有几处刻意保留的工程限制，使用前需要看清：
 

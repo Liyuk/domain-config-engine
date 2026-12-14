@@ -1,12 +1,12 @@
 # domain-config-engine
 
-**四层隔离的多业务域配置引擎：单遍多维市场继承与字段级溯源、静态“影子交易”边界检查、无付费墙 10 状态发布治理与 OpenFeature/OFREP 导出。**
+**四层隔离的多业务域配置引擎：单遍多维市场继承与字段级溯源、静态“影子交易”边界检查、无付费墙 10 状态发布治理、OpenFeature/OFREP 导出与中英双语 MECE 四页签浏览器。**
 
 [![CI](https://github.com/Liyuk/domain-config-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Liyuk/domain-config-engine/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f766e.svg)](LICENSE)
 [![Node 24](https://img.shields.io/badge/Node-24.18.0-339933.svg)](.node-version)
 
-[在线四页签交互浏览器 (Seed = 20261214)](https://liyuk.github.io/domain-config-engine/) · [English README](README.md) · [竞品对比与差异化分析](docs/COMPETITIVE_LANDSCAPE.md) · [项目工程复盘草稿](docs/PROJECT_STORY.md)
+[在线四页签交互浏览器 (中文)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=zh) · [Live Interactive Explorer (EN)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=en) · [English README](README.md) · [竞品对比与差异化分析](docs/COMPETITIVE_LANDSCAPE.md) · [项目工程复盘](docs/PROJECT_STORY.md)
 
 ---
 
@@ -14,17 +14,31 @@
 
 多国家、多行业、多业务域系统很少因为“没有配置数据库”而失控，真正出问题的原因是：**同一个 `country`、`channel`、`industry` 或 `user_state` 条件，会在页面、搜索、交易和增长系统里各自被重新解释一遍**，久而久之规则悄悄分叉，任何一次 JSON 改动的爆炸半径都无法评估。
 
-`domain-config-engine` 基于 **Node 24 + 严格 TypeScript** 实现，保持 **零运行时依赖** 与 **零外部 CDN 的单文件交互浏览器**：
+`domain-config-engine` 基于 **Node 24 + 严格 TypeScript** 实现，保持 **零运行时依赖** 与 **零外部 CDN 的中英双语单文件交互浏览器**：
 
 1. **扁平开关表把四类不同责任混为一谈。** 通用特性开关平台把 UI 角标显隐、国家支付方式限制、反欺诈校验底线和跨领域编排顺序全部塞进同一种 KV/JSON 对象里。
-2. **子市场既需要“从父级缩减”，也需要“锁死安全底线”。** Shopify Markets 证明了市场上下文与领域事实分离的价值，但它公开文档明确指出子市场无法从父级加法目录中反向删减；而通用特性开关工具既没有字段级合并策略，也没有逐行溯源。
+2. **子市场既需要“从父级缩减”，也需要“锁死安全底线”。** Shopify Markets 证明了市场上下文与领域事实分离的价值，但它公开文档明确指出子市场无法从父级加法目录中反向删减，并弃用了脆弱的 `market.id`/`handle`；而通用特性开关工具既没有字段级合并策略，也没有逐行溯源。
 3. **糟糕的配置往往带来“HTTP 200 OK 静默业务故障”。** 展示配置里少配了一个 `price` 字段，接口依然返回 200 OK，但页面价格悄悄消失；而主流开源开关工具又普遍把多人审批、RBAC 和保护性发布门控锁在 `$75/席位/月` 或 `$250+/月` 付费版里。
 
-![domain-config-engine 四层配置与溯源瀑布流看板](docs/screenshots/hero.webp)
+![domain-config-engine v1.1.0 中文首页：30 秒四段式数据模型与真实行业案例](docs/screenshots/hero-zh.webp)
 
 ---
 
-## 五项核心工程能力
+## 四段式数据模型与三个真实行业案例
+
+每次配置查询按确定的三维契约求值：
+
+`作用域层级 (global → region → country → channel)` × `四层语义隔离 (Capability / BusinessPolicy / Presentation / Orchestration)` × `四种合并策略 (override / additive_union / restricted_intersect / locked_floor)` → `解析结果 + 溯源瀑布流 + Product Contract DTO`
+
+| 真实行业案例 | 公开故障 / 架构约束 | `domain-config-engine` 的工程解法 |
+|---|---|---|
+| **1. Shopify Markets & Hydrogen** | 子市场无法从父级加法目录中扣减条目；硬编码 `market.id`/`handle` 在引入嵌套子市场后静默失效（2025-04 弃用，2027-01 移除）。 | `restricted_intersect` 允许 `country:UK` 从欧盟支付白名单合法减去 `sepa` 并拦截越权的 `crypto_voucher`；`projectToDomainConsumer()` 彻底剥离内部规则与节点 ID。 |
+| **2. Knight Capital / Slack / LaunchDarkly / Flagsmith** | 复用 2003 年遗留开关位导致 45 分钟亏损 `$440M–$460M`（Knight Capital）；回滚布尔开关残留 HAProxy 状态导致 6 小时故障（Slack）；无主开关引发 200-OK 静默故障。 | 强制要求 `owning_domain` 写权限与 `ttl_or_review_date`，执行 `Explanation Cost <= 20` 门禁，并在灰度前拦截丢掉 `price`/`currency` 的配置（`DCE_SILENT_200_CONTRACT_DROP`）。 |
+| **3. 跨国支付、税费与合规（`US / UK / JP / ID / DE / SG`）** | `JPY` 零小数与 `IDR` 跨 PSP 精度陷阱（Adyen 0 位 vs Stripe 2 位末位 00）；异步到账（`ACH` 4 天、`Konbini` 3 天、`SEPA` T+6）；税前与含税口径及 `Tokushoho` / `GDPR`。 | 分离支付轨道（`Capability`/`Policy`）、不可降级 `locked_floor`（如日本 `3DS >= 3`）、`additive_union` 合规条款、本地化展示格式与异步履约编排阶段。 |
+
+---
+
+## 核心工程能力与 MECE 四页签浏览器
 
 ### 1. 四层隔离 Schema 注册表与域权限 ACL（`src/layers/registry.ts`）
 每个配置键强制声明 `owning_domain`（`commerce | search | growth | operations | content`）、`layer`（`capability | business_policy | presentation | orchestration`）、`merge_strategy`、`ttl_or_review_date`、`owner` 以及 `blast_radius`（`money | entitlement | safety | privacy | high_traffic | cosmetic`）：
@@ -34,29 +48,28 @@
 - 域写权限 ACL（`assertDomainWriteAccess`）物理拦截跨领域越权写入（如 `growth` 修改 `commerce.*` 规则）。
 
 ### 2. 单遍多维继承引擎与字段级溯源（`src/resolver/`）
-请求在入口处被**一次性**解析为不可变的 SHA-256 `RuntimeContext`（`region · country · industry · channel · user_state · campaign_stage`），随后沿 `default -> global -> region (na/apac/eu) -> country (US/UK/JP/ID/SG) -> channel (app/web)` 单遍确定性归并，支持四种显式策略：
-- **`override`**：最具体匹配节点覆盖（币种、税费展示口径等）。
-- **`additive_union`**：子级向父级累加（合规声明、隐私条款叠层累加）。
-- **`restricted_intersect`**：子市场只能对父级白名单做**交集缩减**（直接解决 Shopify Markets 子市场无法从父级扣减的缺口，例如 `UK` 从 `EU` 支付方式里减去 `sepa`），并**拦截未经授权的扩权项**。
-- **`locked_floor`**：全局合规/风控底线（例如 `commerce.fraud.verification_floor = 2`），子市场可加严（`JP = 3`），但严禁削弱。
+请求在入口处被**一次性**解析为不可变的 SHA-256 `RuntimeContext`，随后沿 `default -> global -> region (na/apac/eu) -> country (US/UK/JP/ID/SG) -> channel (app/web)` 单遍确定性归并，输出完整 `sourceProvenance` 与零节点 ID 泄漏的消费契约。
 
-所有解析单元返回完整的 `sourceProvenance`（`winning_scope`、`merge_trace`、`shadowed_values`、`lock_reason`、`blocked_additions`），而 `projectToDomainConsumer()` 会剥离所有内部节点 ID，让业务代码绝不耦合脆弱的市场节点标识。
+![Tab 2 单次解析与溯源瀑布流：展示英国 Web 端通过 restricted_intersect 从欧盟白名单减去 SEPA](docs/screenshots/explorer-provenance.webp)
 
-### 3. 静态“影子交易”边界检查器与共享核心晋升检测（`src/guardrails/linter.ts`）
-- **解释成本评分器（阈值 = 20）：** 结合条件嵌套深度、跨域引用、耦合字段数、表达式运算和外部状态依赖计算解释成本，超过阈值自动拒绝，并按差异分流树给出改造去向（`Plugin` / `Domain Model` / `Protocol`）。
-- **HTTP 200-OK 静默故障门禁：** 在全量 `(市场 × 行业 × 端)` 矩阵上仿真，拦截未声明回退契约却删掉 `price` / `currency` 的展示配置、把支付渠道交集缩成空集的规则，以及绕过 `policy_eval` 的编排异常。
-- **共享核心晋升检测（`dce promote`）：** 自动识别在 `>= 3` 个市场重复出现且取值一致的区域例外（如 `US/UK/SG` 同设 24 小时自动退款窗），提示并一键晋升至 `global` 共享核心。
+### 3. 静态“影子交易”边界检查与爆炸半径矩阵（`src/guardrails/`, `src/diff/`）
+- **解释成本评分器（阈值 = 20）：** 拦截混入配置的条件算价代码，按差异分流原则建议重构去向（`Plugin` / `Domain Model` / `Protocol`）。
+- **HTTP 200-OK 静默故障门禁与 30 单元矩阵对比：** 在 `(市场 × 行业 × 端)` 全矩阵上仿真对比，提前拦截缺失 `price` / `currency` 或导致支付渠道为空集的变更。
+- **共享核心晋升检测（`dce promote`）：** 自动识别在 `>= 3` 个市场重复出现且取值一致的区域例外并晋升至 `global` 全局核心。
 
-![爆炸半径矩阵对比视图：提前拦截 Web 全端 15 个单元的 200 OK 静默丢价故障](docs/screenshots/blast-radius-diff.webp)
-
-![静态边界检查器：拦截解释成本 48/20 的影子交易公式并识别三地区共享核心晋升候选](docs/screenshots/boundary-linter.webp)
+![Tab 3 边界护栏与爆炸半径矩阵：提前拦截 Web 全端 15 个单元的 200 OK 静默丢价故障](docs/screenshots/guardrails-diff.webp)
 
 ### 4. 无付费墙 10 状态发布治理与 OpenFeature/OFREP 桥接（`src/release/`, `src/adapters/ofrep.ts`）
-- 核心包原生内置完整的 **10 状态治理机**：`Draft → Validating → PendingReview → Scheduled → Canary → Active → Deprecated → Archived`（含 `Rejected` 与 `RolledBack`）。
-- **双人独立审批门控：** 高风险/关键变更（`money | entitlement | safety | privacy | high_traffic`）强制要求 `domain_owner` 与 `regional_lead` 两人独立签批（`domain_owner !== regional_lead`）。
-- **AI Agent 只读 + 仅提案边界：** `--mcp` 或 `actor.type === 'agent'` 仅允许读取溯源、运行 lint/diff 并提交 `Draft` 提案，严禁自主审批或推向 `Active`（`AGENT_APPROVAL_FORBIDDEN`）。
-- **灰度静默故障保护与 O(1) 确定性回滚：** Canary 持续检查 `http_5xx_rate`、`silent_200_price_drops`、`attribution_drop_pct` 与 `entitlement_mismatches`，越界即毫秒级切回上一个不可变 `snapshot_hash`。
-- **OpenFeature / OFREP v1 导出：** 直接编译输出零厂商锁定的标准 OFREP 评估包。
+- 原生内置完整的 **10 状态治理机**：`Draft → Validating → PendingReview → Scheduled → Canary → Active → Deprecated → Archived`（含 `Rejected` 与 `RolledBack`）。
+- **双人独立审批门控：** 高风险变更强制要求 `domain_owner` 与 `regional_lead` 两人独立签批；`--mcp` / `agent` 仅可读取与提交 `Draft` 提案（`AGENT_APPROVAL_FORBIDDEN`）。
+- **灰度静默故障保护与 O(1) 确定性回滚：** 越界即毫秒级切回上一个不可变 `snapshot_hash`，并支持导出标准 OFREP v1 JSON。
+
+### 5. MECE 四页签中英双语浏览器（`docs/index.html`）
+通过 `?lang=zh|en` 或右上角 `中文 / EN` 一键切换，四个页签职责严格互斥、合集完备：
+1. **`?tab=overview` · 数据模型与真实案例**：四段式 SVG 架构图、30 秒英国结账交互推演、3 个带一手来源与“一键载入解析器”按钮的真实行业案例。
+2. **`?tab=explorer` · 单次解析与溯源瀑布**：单上下文四层快照、逐层合并溯源瀑布流、`Product Contract DTO` 与 `OFREP v1` 检查器。
+3. **`?tab=guardrails` · 边界护栏与爆炸半径**：合并规则在线编辑器、30 单元 `(市场 × 行业 × 端)` 爆炸矩阵对比、静态边界诊断、解释成本评分与共享核心晋升。
+4. **`?tab=release` · 10 态灰度与回滚**：10 状态发布流转、双人签批、AI Agent 拦截验证、Canary 静默丢价熔断回滚与实时 OFREP 导出。
 
 ---
 
@@ -69,11 +82,11 @@ git clone https://github.com/Liyuk/domain-config-engine.git
 cd domain-config-engine
 npm ci
 
-# 类型检查、编译并运行全部 23 项单元/CLI/MCP 测试
+# 类型检查、编译并运行全部 26 项单元/CLI/MCP 测试
 npm run typecheck
 npm test
 
-# 构建零 CDN 依赖的静态浏览器到 docs/index.html
+# 构建零 CDN 依赖的中英双语静态浏览器到 docs/index.html
 npm run build:demo
 ```
 

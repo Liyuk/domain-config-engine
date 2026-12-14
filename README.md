@@ -1,12 +1,12 @@
 # domain-config-engine
 
-**4-layer business-domain configuration engine with single-pass market inheritance provenance, static shadow-transaction boundary linting, unpaywalled 10-state release governance, and OpenFeature/OFREP export.**
+**4-layer business-domain configuration engine with single-pass market inheritance provenance, static shadow-transaction boundary linting, unpaywalled 10-state release governance, OpenFeature/OFREP export, and a bilingual ZH/EN MECE 4-tab Explorer.**
 
 [![CI](https://github.com/Liyuk/domain-config-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Liyuk/domain-config-engine/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f766e.svg)](LICENSE)
 [![Node 24](https://img.shields.io/badge/Node-24.18.0-339933.svg)](.node-version)
 
-[Live Interactive 4-Tab Explorer (Seed = 20261214)](https://liyuk.github.io/domain-config-engine/) · [中文文档 (README.zh-CN.md)](README.zh-CN.md) · [Competitive Landscape](docs/COMPETITIVE_LANDSCAPE.md) · [Project Story (ZH)](docs/PROJECT_STORY.md)
+[Live Interactive 4-Tab Explorer (EN)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=en) · [在线交互浏览器 (中文)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=zh) · [中文文档 (README.zh-CN.md)](README.zh-CN.md) · [Competitive Landscape](docs/COMPETITIVE_LANDSCAPE.md) · [Project Story (ZH)](docs/PROJECT_STORY.md)
 
 ---
 
@@ -14,17 +14,33 @@
 
 Multi-country, multi-domain platforms rarely fail because they lack a key-value store. They fail because the same `country`, `channel`, `industry`, and `user_state` conditions get reinterpreted independently across pages, search, commerce, and growth until rules fork silently and nobody can predict the blast radius of a single JSON edit.
 
-`domain-config-engine` implements an opinionated architecture in **Node 24 + strict TypeScript** with **zero runtime dependencies** and a **zero-CDN static Explorer**:
+`domain-config-engine` implements an opinionated architecture in **Node 24 + strict TypeScript** with **zero runtime dependencies** and a **bilingual ZH/EN zero-CDN static Explorer**:
 
 1. **Flat JSON buckets blur four distinct responsibilities.** Feature-flag tools treat a UI badge toggle, a payment rail restriction, a fraud verification floor, and a checkout orchestration sequence as the same undifferentiated primitive.
-2. **Child markets need subtraction and safety floors.** Shopify Markets pioneered market context separation, yet documented that child markets cannot cleanly subtract parent catalog allowlists — and flat flag tools offer neither per-field merge semantics nor line-by-line provenance.
+2. **Child markets need subtraction and safety floors.** Shopify Markets pioneered market context separation, yet documented that child markets cannot cleanly subtract parent catalog allowlists and deprecated raw `market.id`/`handle` lookups — while flat flag tools offer neither per-field merge semantics nor line-by-line provenance.
 3. **Bad config causes "HTTP 200-OK Silent Business Failures."** Dropping a required `price` field from a web product card leaves API responses at HTTP 200 OK while revenue silently vanishes — and enterprise approval/canary guardrails are routinely paywalled behind `$75/seat/mo` or `$250+/mo` tiers.
 
-![domain-config-engine 4-Layer Provenance Explorer showing UK restricted_intersect payment narrowing](docs/screenshots/hero.webp)
+![domain-config-engine v1.1.0 MECE Tab 1 Data Model & Real Cases Explorer (EN)](docs/screenshots/hero.webp)
+
+![domain-config-engine v1.1.0 MECE Tab 1 Data Model & Real Cases Explorer (ZH)](docs/screenshots/hero-zh.webp)
 
 ---
 
-## Core Architecture & 5 Differentiators
+## The 4-Part Data Model & 3 Real Industry Cases
+
+Every configuration lookup evaluates a deterministic 3-axis contract:
+
+`Scope Hierarchy (global → region → country → channel)` × `4 Isolated Layers (Capability / BusinessPolicy / Presentation / Orchestration)` × `4 Merge Strategies (override / additive_union / restricted_intersect / locked_floor)` → `Resolved Cell + Provenance + Product Contract DTO`
+
+| Real Industry Case | Documented Failure / Constraint | How `domain-config-engine` Models & Fixes It |
+|---|---|---|
+| **1. Shopify Markets & Hydrogen** | Child markets cannot subtract inherited additive catalogs; raw `market.id`/`handle` broke nested sub-markets (deprecated API `2025-04`, removal `2027-01`). | `restricted_intersect` lets `country:UK` subtract `sepa` from EU rails while blocking rogue additions (`crypto_voucher`); `projectToDomainConsumer()` strips all internal rule/node IDs. |
+| **2. Knight Capital / Slack / LaunchDarkly / Flagsmith** | Reused 2003 flag bit lost `$440M–$460M` in 45 min (Knight Capital); rollback left stale HAProxy state for 6h (Slack); unowned flags cause HTTP 200-OK silent failures. | Requires `owning_domain` ACLs + `ttl_or_review_date`, enforces `Explanation Cost <= 20`, and blocks missing `price`/`currency` fields before Canary (`DCE_SILENT_200_CONTRACT_DROP`). |
+| **3. Multi-Market Payments, Tax & Compliance (`US / UK / JP / ID / DE / SG`)** | `JPY` 0-decimal vs `IDR` cross-PSP minor-unit traps (Adyen 0-dec vs Stripe 2-dec); async settlement (`ACH` 4d, `Konbini` 3d, `SEPA` T+6); tax-exclusive vs VAT/GST-inclusive; `Tokushoho` & `GDPR`. | Separates gateway rails (`Capability`/`Policy`), non-waivable statutory `locked_floor`s (`JP 3DS >= 3`), `additive_union` legal disclosures, localized presentation formats, and async orchestration gates. |
+
+---
+
+## Core Architecture & MECE 4-Tab Explorer
 
 ### 1. Typed 4-Layer Isolated Registry & Domain ACLs (`src/layers/registry.ts`)
 Every schema key declares `owning_domain` (`commerce | search | growth | operations | content`), `layer` (`capability | business_policy | presentation | orchestration`), `merge_strategy`, `ttl_or_review_date`, `owner`, and `blast_radius` (`money | entitlement | safety | privacy | high_traffic | cosmetic`).
@@ -34,37 +50,31 @@ Every schema key declares `owning_domain` (`commerce | search | growth | operati
 - Domain ACLs (`assertDomainWriteAccess`) prevent `growth` from writing `commerce.*` keys.
 
 ### 2. Single-Pass Multi-Dimensional Inheritance + Cell-Level Provenance (`src/resolver/`)
-Normalizes `(country, industry, channel, user_state, campaign_stage)` **once** into an immutable SHA-256 `RuntimeContext` and evaluates `default -> global -> region (na/apac/eu) -> country (US/UK/JP/ID/SG) -> channel (app/web)` in a single deterministic pass across four explicit merge strategies:
-- **`override`**: Most specific matching node wins (e.g., currency, tax display mode).
-- **`additive_union`**: Child accumulates parent items (e.g., legal & privacy disclosures).
-- **`restricted_intersect`**: Child markets can **subtract** items from parent allowlists (solving Shopify Markets' child-cannot-subtract gap, e.g., UK subtracting `sepa` from EU rails) while **blocking unauthorized expansions**.
-- **`locked_floor`**: Enforces global/compliance minimums (`commerce.fraud.verification_floor = 2`) that child markets or campaign experiments can strengthen (`JP = 3`) but never weaken.
+Normalizes `(country, industry, channel, user_state, campaign_stage)` **once** into an immutable SHA-256 `RuntimeContext` and evaluates `default -> global -> region (na/apac/eu) -> country (US/UK/JP/ID/SG) -> channel (app/web)` in a single deterministic pass across `override`, `additive_union`, `restricted_intersect`, and `locked_floor`.
 
-Every resolved cell returns exact `sourceProvenance` (`winning_scope`, `merge_trace`, `shadowed_values`, `lock_reason`, `blocked_additions`), while `projectToDomainConsumer()` strips internal rule/node IDs so application code never couples to unstable hierarchy identifiers.
+![Tab 2 Resolution & Provenance Waterfall showing UK restricted_intersect payment narrowing](docs/screenshots/explorer-provenance.webp)
 
-### 3. Static "Shadow-Transaction" Boundary Linter & Shared-Core Promoter (`src/guardrails/linter.ts`)
-- **Explanation Cost Scorer (Threshold = 20):** Flags rules disguising transaction code inside config (nested conditionals, cross-domain coupling, coupled fields, inline arithmetic/expressions) and routes them via the Difference Triage matrix (`Plugin` vs `Domain Model` vs `Protocol`).
-- **HTTP 200-OK Silent Failure Guard:** Simulates the `(Market × Industry × Channel)` matrix and rejects presentation overrides that drop mandatory contract fields (`price`, `currency`) without a protocol fallback, intersect payment supply down to zero, or bypass orchestration ordering.
-- **Shared-Core Promotion Detector (`dce promote`):** Flags identical regional overrides duplicated across `>= 3` markets (e.g., `24h` refund window across `US`, `UK`, `SG`) and consolidates them into `global` core.
+### 3. Static "Shadow-Transaction" Boundary Linter & Blast-Radius Matrix Diff (`src/guardrails/`, `src/diff/`)
+- **Explanation Cost Scorer (Threshold = 20):** Flags rules disguising transaction code inside config and routes them via the Difference Triage matrix (`Plugin` vs `Domain Model` vs `Protocol`).
+- **HTTP 200-OK Silent Failure Guard & 30-Cell Matrix Diff:** Simulates `(Market × Industry × Channel)` and rejects presentation overrides that drop mandatory contract fields (`price`, `currency`) without a protocol fallback.
+- **Shared-Core Promotion Detector (`dce promote`):** Flags identical regional overrides duplicated across `>= 3` markets (`US`, `UK`, `SG` 24h refund window) and consolidates them into `global` core.
 
-![Blast-Radius Matrix Diff catching a Silent 200-OK price field drop across all 15 web cells](docs/screenshots/blast-radius-diff.webp)
-
-![Static Shadow-Transaction Boundary Linter rejecting Explanation Cost 48/20 and surfacing Shared-Core Promotions](docs/screenshots/boundary-linter.webp)
+![Tab 3 Guardrails & Blast-Radius Matrix Diff catching a Silent 200-OK price field drop across all 15 web cells](docs/screenshots/guardrails-diff.webp)
 
 ### 4. Unpaywalled 10-State Release Governance & OpenFeature/OFREP Bridge (`src/release/`, `src/adapters/ofrep.ts`)
 - Full 10-state machine included natively without enterprise paywalls:
   `Draft → Validating → PendingReview → Scheduled → Canary → Active → Deprecated → Archived` (+ `Rejected` / `RolledBack`).
-- **Two-Person Distinct Approval:** High/critical changes (`money | entitlement | safety | privacy | high_traffic`) require distinct `domain_owner` and `regional_lead` approvals (`domain_owner !== regional_lead`).
-- **AI Agent Safety Boundary:** `--mcp` / `agent` actors can read provenance, compute diffs, and submit `Draft` proposals, but are physically blocked (`AGENT_APPROVAL_FORBIDDEN`) from approving or activating releases.
-- **Canary Silent-200 Guardrails & Instant Rollback:** Canary checks `http_5xx_rate`, `silent_200_price_drops`, `attribution_drop_pct`, and `entitlement_mismatches`, deterministically restoring the previous immutable `snapshot_hash` in O(1) on breach.
+- **Two-Person Distinct Approval:** High/critical changes require distinct `domain_owner` and `regional_lead` approvals (`domain_owner !== regional_lead`).
+- **AI Agent Safety Boundary:** `--mcp` / `agent` actors can inspect provenance, compute diffs, and submit `Draft` proposals, but are physically blocked (`AGENT_APPROVAL_FORBIDDEN`) from approving or activating releases.
+- **Canary Silent-200 Guardrails & Instant Rollback:** Restores the previous immutable `snapshot_hash` in O(1) on breach.
 - **OpenFeature / OFREP v1 Export:** Emits standard OFREP single and bulk evaluation bundles without brittle node IDs.
 
-### 5. Interactive Zero-CDN 4-Tab Explorer (`docs/index.html`)
-Served directly from `/docs` via GitHub Pages (with `.nojekyll`):
-1. `?tab=explorer` — Pick any `(Market × Channel × Industry × UserState × Domain)` to inspect 4-layer config, step-by-step **Provenance Waterfall**, **Product Contract DTO**, and **OFREP v1** JSON.
-2. `?tab=diff` — Edit regional rules live or inject faults to inspect the **30-cell Blast-Radius Matrix Diff**.
-3. `?tab=linter` — Test **Shadow-Transaction** formulas, **Explanation Cost** scores, **Cross-Domain ACL** blocks, and **Shared-Core Promotion**.
-4. `?tab=release` — Step changes interactively through all **10 Governance States**, two-person sign-offs, Canary silent-failure rollback, and live **OFREP** export.
+### 5. MECE 4-Tab Bilingual Explorer (`docs/index.html`)
+Served directly from `/docs` via GitHub Pages (with `.nojekyll`) and toggleable between **EN** and **中文** (`?lang=en|zh`):
+1. **`?tab=overview`** — **Data Model & Real Cases**: Visual 4-part SVG data model diagram, interactive 30-second worked trace (*why UK checkout hides SEPA and COD without if-else*), and 3 verified real-world case cards with 1-click **Load Case in Resolver** buttons.
+2. **`?tab=explorer`** — **Resolution & Provenance**: Single-context 4-layer snapshot, step-by-step **Provenance Waterfall**, **Product Contract DTO**, and **OFREP v1** JSON inspector.
+3. **`?tab=guardrails`** — **Guardrails & Blast-Radius**: Unified rule editor + fault presets driving both the **30-cell Blast-Radius Matrix Diff** and the **Static Boundary Linter** (`Explanation Cost`, `Domain ACL`, `Shared-Core Promotion`).
+4. **`?tab=release`** — **10-State Rollout & OFREP**: Interactive **10-State Governance** pipeline, two-person sign-offs, Canary silent-failure rollback, audit trail, and live **OFREP** export.
 
 ---
 
@@ -77,11 +87,11 @@ git clone https://github.com/Liyuk/domain-config-engine.git
 cd domain-config-engine
 npm ci
 
-# Typecheck, compile TypeScript, and run all 23 unit/CLI/MCP tests
+# Typecheck, compile TypeScript, and run all 26 unit/CLI/MCP tests
 npm run typecheck
 npm test
 
-# Build standalone zero-CDN Explorer into docs/index.html
+# Build standalone bilingual zero-CDN Explorer into docs/index.html
 npm run build:demo
 ```
 

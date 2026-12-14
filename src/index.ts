@@ -8,3 +8,5 @@ export * from './diff/blast-radius.ts';
 export * from './release/state-machine.ts';
 export * from './adapters/ofrep.ts';
 export * from './demo/dataset.ts';
+export * from './demo/cases.ts';
+export * from './demo/i18n.ts';

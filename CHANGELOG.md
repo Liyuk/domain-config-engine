@@ -2,6 +2,18 @@
 
 All notable changes to `domain-config-engine` are documented in this file.
 
+## [1.1.0] - 2026-12-14
+
+### Added
+- **Strict MECE 4-Tab Interactive Explorer (`docs/index.html`, `web/src/`):**
+  - **Tab 1 · Data Model & Real Cases (`?tab=overview`):** Adds a crisp 4-part Visual Data Model SVG diagram (`Scope Hierarchy × 4 Isolated Layers × 4 Merge Strategies → Provenance + Product Contract DTO`), an interactive 30-second live worked trace (*"Why does UK checkout hide SEPA and COD without a single country if-else?"*), and 3 verified real-world industry case study cards with 1-click **"Load Case in Resolver"** actions and a 5-market payment/minor-unit/tax/statutory matrix.
+  - **Tab 2 · Resolution & Provenance (`?tab=explorer`):** Single-pass 4-layer snapshot with cell-level provenance waterfall, Product Contract DTO, and OFREP v1 Flag inspector.
+  - **Tab 3 · Guardrails & Blast-Radius (`?tab=guardrails`):** Consolidates the 30-cell `(Market × Industry × Channel)` Blast-Radius Matrix Diff and the Static "Shadow-Transaction" Boundary Linter (`dce lint`, Explanation Cost scorer, Shared-Core Promotion detector) in one MECE workspace.
+  - **Tab 4 · 10-State Rollout & OFREP (`?tab=release`):** Unpaywalled 10-state release machine, two-person approval, Canary silent-200 guardrails, instant rollback, and live OFREP bulk export.
+- **Full ZH/EN Bilingual UI (`?lang=zh|en` + `中文 / EN` toggle):** Complete localization in `src/demo/i18n.ts` covering all 4 tabs, the visual SVG data model, worked example, 3 real-world case cards, KPI cards, table headers, provenance step notes, linter diagnostics, rollout notices, and audit trail notes.
+- **Verified Real Industry Case Corpus (`src/demo/cases.ts`):** Codifies verified facts and source citations for Shopify Markets inheritance, Knight Capital / Slack / LaunchDarkly / Flagsmith flag-sprawl governance, and US/UK/JP/ID/EU-DE/SG multi-market payment, minor-unit, tax, and statutory compliance floors.
+- **Test & Screenshot Coverage (`tests/cases-and-i18n.test.ts`):** Added unit verification for all 3 industry case presets and EN/ZH i18n parity, plus refreshed hero (EN & ZH), explorer provenance, and guardrails diff screenshots.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

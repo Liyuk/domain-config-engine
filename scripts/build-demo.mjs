@@ -28,8 +28,8 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>domain-config-engine — 4-Layer Provenance &amp; Blast-Radius Explorer</title>
-  <meta name="description" content="Interactive local-first Explorer for domain-config-engine: 4-layer isolated schemas, multi-dimensional market inheritance provenance, shadow-transaction boundary linter, and unpaywalled 10-state governance.">
+  <title>domain-config-engine — MECE 4-Tab Data Model, Cases &amp; Provenance Explorer</title>
+  <meta name="description" content="Bilingual ZH/EN local-first Explorer for domain-config-engine v1.1.0: visual 4-part data model, verified industry cases, single-pass inheritance provenance, guardrails &amp; blast-radius diff, and 10-state governance.">
   <style>${css}</style>
 </head>
 <body>
