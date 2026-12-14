@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.18.0"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Strict TypeScript check
+        run: npm run typecheck
+
+      - name: Build and run unit/CLI/MCP tests
+        run: npm test
+
+      - name: Build standalone Explorer and verify freshness
+        run: |
+          npm run build:demo
+          git diff --exit-code docs/index.html
+
+      - name: CLI smoke checks
+        run: |
+          node bin/dce.mjs resolve --country UK --channel web --contract commerce
+          node bin/dce.mjs lint --scenario baseline
+          node bin/dce.mjs diff --scenario silent_200
+          node bin/dce.mjs promote
+          node bin/dce.mjs release --scenario uk_bnpl_rollout
+          node bin/dce.mjs ofrep-export --country JP --channel app > /tmp/ofrep.json

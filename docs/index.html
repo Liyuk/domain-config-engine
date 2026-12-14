@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>domain-config-engine — 4-Layer Provenance &amp; Blast-Radius Explorer</title>
+  <meta name="description" content="Interactive local-first Explorer for domain-config-engine: 4-layer isolated schemas, multi-dimensional market inheritance provenance, shadow-transaction boundary linter, and unpaywalled 10-state governance.">
+  <style>:root {
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-alt: #f1f5f9;
+  --ink: #0f172a;
+  --ink-muted: #475569;
+  --ink-faint: #64748b;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #0f766e;
+  --accent-soft: #ccfbf1;
+  --pass: #15803d;
+  --pass-bg: #dcfce7;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --fail: #b91c1c;
+  --fail-bg: #fee2e2;
+  --info: #0369a1;
+  --info-bg: #e0f2fe;
+  --indigo: #4338ca;
+  --indigo-bg: #e0e7ff;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --radius: 10px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", sans-serif;
+}
+
+html[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-alt: #1e293b;
+  --ink: #f1f5f9;
+  --ink-muted: #cbd5e1;
+  --ink-faint: #94a3b8;
+  --border: #1e293b;
+  --border-strong: #334155;
+  --accent: #2dd4bf;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --pass: #4ade80;
+  --pass-bg: rgba(74, 222, 128, 0.15);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.15);
+  --fail: #f87171;
+  --fail-bg: rgba(248, 113, 113, 0.16);
+  --info: #38bdf8;
+  --info-bg: rgba(56, 189, 248, 0.15);
+  --indigo: #a5b4fc;
+  --indigo-bg: rgba(165, 180, 252, 0.14);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono { font-family: var(--mono); }
+.muted { color: var(--ink-muted); font-size: 12.5px; margin: 0; }
+.spaced-top { margin-top: 18px; }
+
+.shell {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 14px 22px 36px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #ffffff;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.top-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-muted);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s ease;
+}
+
+.tab-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+.tab-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  margin-bottom: 14px;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.panel-header h2, .panel-header h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.controls-panel {
+  padding: 11px 14px;
+}
+
+.control-row, .preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.preset-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.control-group.grow { flex: 1 1 220px; }
+.control-group.align-end { justify-content: flex-end; align-self: flex-end; }
+.control-group label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+select, input[type="text"] {
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  font-family: inherit;
+}
+
+.inline-pair {
+  display: flex;
+  gap: 6px;
+}
+
+.inline-pair input { width: 92px; }
+
+.pill-group { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.pill-btn {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--ink);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pill-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn-sm { height: 28px; padding: 0 10px; font-size: 12px; margin-top: 8px; }
+.btn-primary { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+.btn-pass { background: var(--pass); color: #ffffff; border-color: var(--pass); }
+.btn-danger { background: var(--fail); color: #ffffff; border-color: var(--fail); }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 10px 13px;
+  box-shadow: var(--shadow);
+}
+
+.kpi-card.kpi-pass { border-left-color: var(--pass); }
+.kpi-card.kpi-fail { border-left-color: var(--fail); background: var(--fail-bg); }
+.kpi-card.kpi-warn { border-left-color: var(--warn); }
+.kpi-card.kpi-info { border-left-color: var(--info); }
+
+.kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--ink-faint); letter-spacing: 0.04em; }
+.kpi-value { font-size: 16px; font-weight: 700; margin: 3px 0 2px; }
+.kpi-sub { font-size: 11.5px; color: var(--ink-muted); }
+
+.split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.46fr) minmax(350px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1060px) {
+  .split-layout { grid-template-columns: 1fr; }
+}
+
+.layer-group { margin-bottom: 10px; }
+.layer-group:last-child { margin-bottom: 0; }
+
+.layer-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.layer-pill, .badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-alt);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.layer-capability { background: var(--info-bg); color: var(--info); }
+.layer-business_policy { background: var(--indigo-bg); color: var(--indigo); }
+.layer-presentation { background: var(--warn-bg); color: var(--warn); }
+.layer-orchestration { background: var(--accent-soft); color: var(--accent); }
+
+.strategy-restricted_intersect { background: var(--indigo-bg); color: var(--indigo); }
+.strategy-locked_floor { background: var(--fail-bg); color: var(--fail); }
+.strategy-additive_union { background: var(--info-bg); color: var(--info); }
+.strategy-override { background: var(--surface-alt); color: var(--ink-muted); }
+
+.risk-critical { background: var(--fail-bg); color: var(--fail); }
+.risk-high { background: var(--warn-bg); color: var(--warn); }
+.risk-low { background: var(--pass-bg); color: var(--pass); }
+
+.table-wrap { overflow-x: auto; }
+
+.config-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.75px;
+}
+
+.config-table th {
+  text-align: left;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.config-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.clickable-row { cursor: pointer; transition: background 0.1s ease; }
+.clickable-row:hover { background: var(--surface-alt); }
+.clickable-row.selected { background: var(--accent-soft); }
+
+.key-cell { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.val-cell { max-width: 210px; word-break: break-word; color: var(--ink); }
+.scope-cell { color: var(--ink-muted); white-space: nowrap; }
+
+.mini-flag {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-family: var(--sans);
+  font-size: 10.5px;
+}
+
+.inspector-title { font-size: 14.5px; margin: 4px 0 2px; word-break: break-all; }
+
+.resolved-hero {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 8px 11px;
+  margin-bottom: 8px;
+}
+
+.resolved-label { font-size: 10.5px; text-transform: uppercase; font-weight: 700; color: var(--ink-faint); }
+.resolved-value { font-size: 13.5px; font-weight: 700; margin: 3px 0 4px; word-break: break-word; }
+.resolved-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11.5px; }
+
+.subtabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 5px;
+}
+
+.subtab-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.subtab-btn.active {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+.waterfall { display: flex; flex-direction: column; gap: 6px; }
+.waterfall-step {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: var(--surface);
+}
+.waterfall-step.action-blocked_expansion,
+.waterfall-step.action-locked_clamp { border-left-color: var(--fail); background: var(--fail-bg); }
+.waterfall-step.action-intersect { border-left-color: var(--indigo); }
+
+.step-head { display: flex; align-items: center; gap: 7px; margin-bottom: 2px; }
+.step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-alt);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.step-scope { font-weight: 700; font-size: 12px; }
+.step-io { font-size: 11.5px; word-break: break-word; }
+.step-note { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+.shadowed-box {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: var(--surface-alt);
+  font-size: 12px;
+}
+.shadowed-box h4 { margin: 0 0 5px; font-size: 12px; }
+.shadowed-box ul { margin: 0; padding-left: 16px; }
+
+.code-box pre {
+  margin: 8px 0 0;
+  padding: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow-x: auto;
+  max-height: 410px;
+}
+
+.alert {
+  padding: 8px 11px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  margin: 8px 0 10px;
+  border: 1px solid transparent;
+}
+.alert-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.alert-fail { background: var(--fail-bg); color: var(--fail); border-color: var(--fail); }
+.alert-pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass); }
+.alert-info { background: var(--info-bg); color: var(--info); border-color: var(--info); }
+
+.editor-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.matrix-table th, .matrix-table td {
+  padding: 5px;
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.country-col { font-weight: 700; font-size: 13px; background: var(--surface-alt); width: 64px; }
+
+.matrix-cell-btn {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 6px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+.matrix-cell-btn.cell-unchanged { color: var(--ink-faint); }
+.matrix-cell-btn.cell-changed-critical { background: var(--warn-bg); border-color: var(--warn); }
+.matrix-cell-btn.cell-changed-high { background: var(--info-bg); border-color: var(--info); }
+.matrix-cell-btn.cell-changed-low { background: var(--pass-bg); border-color: var(--pass); }
+.matrix-cell-btn.cell-broken { background: var(--fail-bg); border-color: var(--fail); color: var(--fail); }
+.matrix-cell-btn.selected { outline: 2px solid var(--ink); }
+
+.cell-status { font-weight: 700; font-size: 11px; }
+.cell-subbadge { font-size: 10px; padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, 0.08); font-weight: 700; }
+.cell-key { font-size: 10px; opacity: 0.85; }
+
+.diag-list { display: flex; flex-direction: column; gap: 8px; }
+.diag-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--info);
+  border-radius: 7px;
+  padding: 9px 11px;
+}
+.diag-card.sev-error { border-left-color: var(--fail); background: var(--fail-bg); }
+.diag-card.sev-warning { border-left-color: var(--warn); background: var(--warn-bg); }
+.diag-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.diag-msg { margin: 0 0 4px; font-size: 12.5px; }
+.diag-fix { margin: 0; font-size: 12px; color: var(--ink-muted); }
+
+.sev-badge-error { background: var(--fail); color: #fff; }
+.sev-badge-warning { background: var(--warn); color: #fff; }
+.sev-badge-info { background: var(--info); color: #fff; }
+.triage-badge { background: var(--indigo-bg); color: var(--indigo); }
+.cost-fail { background: var(--fail); color: #fff; }
+.cost-warn { background: var(--warn); color: #fff; }
+.cost-pass { background: var(--pass-bg); color: var(--pass); }
+
+.promo-card {
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  background: var(--surface-alt);
+}
+
+.state-pipeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.state-node {
+  padding: 7px 6px;
+  text-align: center;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.state-node.current {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.state-node.current-warn {
+  background: var(--fail);
+  border-color: var(--fail);
+  color: #ffffff;
+}
+
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0;
+}
+
+.approval-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.audit-list { display: flex; flex-direction: column; gap: 7px; max-height: 410px; overflow-y: auto; }
+.audit-item {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: var(--surface-alt);
+}
+.audit-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.audit-note { font-size: 12px; color: var(--ink-muted); }
+</style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>"use strict";(()=>{var Ee=new Uint32Array([1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298]);function N(e,t){return e>>>t|e<<32-t}function Ae(e){let t=new TextEncoder().encode(e),a=t.length*8,s=Math.ceil((t.length+9)/64)*64,o=new Uint8Array(s);o.set(t,0),o[t.length]=128;let i=new DataView(o.buffer),c=Math.floor(a/4294967296),u=a>>>0;i.setUint32(s-8,c,!1),i.setUint32(s-4,u,!1);let l=1779033703,g=3144134277,m=1013904242,x=2773480762,w=1359893119,v=2600822924,f=528734635,y=1541459225,b=new Uint32Array(64);for(let n=0;n<s;n+=64){for(let S=0;S<16;S++)b[S]=i.getUint32(n+S*4,!1);for(let S=16;S<64;S++){let O=b[S-15],V=b[S-2],Y=N(O,7)^N(O,18)^O>>>3,Q=N(V,17)^N(V,19)^V>>>10;b[S]=b[S-16]+Y+b[S-7]+Q>>>0}let _=l,R=g,p=m,k=x,h=w,C=v,$=f,K=y;for(let S=0;S<64;S++){let O=N(h,6)^N(h,11)^N(h,25),V=h&C^~h&$,Y=K+O+V+Ee[S]+b[S]>>>0,Q=N(_,2)^N(_,13)^N(_,22),$e=_&R^_&p^R&p,Ce=Q+$e>>>0;K=$,$=C,C=h,h=k+Y>>>0,k=p,p=R,R=_,_=Y+Ce>>>0}l=l+_>>>0,g=g+R>>>0,m=m+p>>>0,x=x+k>>>0,w=w+h>>>0,v=v+C>>>0,f=f+$>>>0,y=y+K>>>0}return[l,g,m,x,w,v,f,y].map(n=>n.toString(16).padStart(8,"0")).join("")}function T(e){if(e===null||typeof e!="object")return JSON.stringify(e);if(Array.isArray(e))return`[${e.map(o=>T(o)).join(",")}]`;let t=e;return`{${Object.keys(t).sort().filter(o=>t[o]!==void 0).map(o=>`${JSON.stringify(o)}:${T(t[o])}`).join(",")}}`}function B(e){return Ae(T(e))}var A=class extends Error{code;constructor(t,a){super(a),this.name="RegistryError",this.code=t}},ee=["capability","business_policy","presentation","orchestration"],De=["commerce","search","growth","operations","content"];function te(e,t){let a={low:1,medium:2,high:3,critical:4},s="low";return e==="money"||e==="safety"||e==="privacy"?s="critical":(e==="entitlement"||e==="high_traffic")&&(s="high"),t&&a[t]>=a[s]?t:s}function ae(e,t){switch(t){case"boolean":return typeof e=="boolean";case"string":return typeof e=="string";case"number":return typeof e=="number"&&Number.isFinite(e);case"string_array":case"stage_list":return Array.isArray(e)&&e.every(a=>typeof a=="string"&&a.length>0)}}var W=class{schemas=new Map;constructor(t=[]){for(let a of t)this.register(a)}register(t){if(!t.key||!t.key.includes("."))throw new A("INVALID_KEY",`Schema key "${t.key}" must be namespaced (e.g. commerce.checkout.currency).`);if(!ee.includes(t.layer))throw new A("INVALID_LAYER",`Unknown layer "${String(t.layer)}" for key "${t.key}".`);if(!De.includes(t.owning_domain))throw new A("INVALID_DOMAIN",`Unknown owning_domain "${String(t.owning_domain)}" for key "${t.key}".`);if(!t.owner||t.owner.trim().length===0)throw new A("MISSING_OWNER",`Schema key "${t.key}" must declare an explicit owner.`);if(!/^\d{4}-\d{2}-\d{2}$/.test(t.ttl_or_review_date))throw new A("INVALID_TTL",`Schema key "${t.key}" must declare ttl_or_review_date as YYYY-MM-DD.`);if(!ae(t.default_value,t.value_type))throw new A("INVALID_DEFAULT_TYPE",`Default value for "${t.key}" does not match declared value_type "${t.value_type}".`);if(t.layer==="capability"&&t.value_type!=="boolean")throw new A("CAPABILITY_NOT_BOOLEAN",`Capability layer key "${t.key}" must have value_type "boolean" (answers enablement only).`);if(t.layer==="orchestration"&&t.value_type!=="stage_list")throw new A("ORCHESTRATION_NOT_STAGE_LIST",`Orchestration layer key "${t.key}" must have value_type "stage_list".`);if(t.layer==="presentation"&&/(price_formula|settlement_math|inventory_deduct|refund_calc|entitlement_grant)/i.test(t.key))throw new A("PRESENTATION_SHADOW_TX_KEY",`Presentation layer key "${t.key}" cannot represent transaction/pricing/entitlement math.`);if(t.merge_strategy==="locked_floor"){if(t.value_type==="number"&&typeof t.floor_value!="number")throw new A("MISSING_FLOOR_VALUE",`locked_floor numeric key "${t.key}" requires an explicit floor_value.`);if(t.value_type==="string_array"&&(!t.floor_items||t.floor_items.length===0))throw new A("MISSING_FLOOR_ITEMS",`locked_floor array key "${t.key}" requires non-empty floor_items.`)}let a={...t,risk_tier:te(t.blast_radius,t.risk_tier)};return this.schemas.set(a.key,a),a}has(t){return this.schemas.has(t)}get(t){return this.schemas.get(t)}getOrThrow(t){let a=this.schemas.get(t);if(!a)throw new A("UNREGISTERED_KEY",`Config key "${t}" is not registered in the 4-layer registry.`);return a}all(){return Array.from(this.schemas.values())}listByLayer(t){return this.all().filter(a=>a.layer===t)}listByDomain(t){return this.all().filter(a=>a.owning_domain===t)}assertDomainWriteAccess(t,a){let s=this.getOrThrow(a);if(s.owning_domain!==t)throw new A("DOMAIN_ACL_DENIED",`Domain "${t}" cannot write key "${a}" owned by "${s.owning_domain}".`);return s}};var Te={US:"na",UK:"eu",JP:"apac",ID:"apac",SG:"apac"},H=["US","UK","JP","ID","SG"],oe=["app","web"],le=["retail","digital_goods","b2b"],ce=["anonymous","member","vip"];function re(e){let a={region:Te[e.country],country:e.country,industry:e.industry??"retail",channel:e.channel,user_state:e.user_state??"anonymous",campaign_stage:e.campaign_stage??"baseline"},s=B(a);return Object.freeze({...a,context_hash:s})}function z(e){let t=e?.industries??["retail"],a=e?.user_states??["anonymous"],s=e?.campaign_stage??"baseline",o=[];for(let i of H)for(let c of t)for(let u of oe)for(let l of a)o.push(re({country:i,industry:c,channel:u,user_state:l,campaign_stage:s}));return o}var de={global:1,region:2,country:3,channel:4};function L(e){return Array.isArray(e)?[...e]:e}function ue(e,t){return Array.isArray(e)&&Array.isArray(t)?e.length===t.length&&e.every((a,s)=>a===t[s]):e===t}function Le(e,t){let a=e.scope.value.toLowerCase(),s=!1;switch(e.scope.level){case"global":s=a==="global"||a==="*";break;case"region":s=a===t.region.toLowerCase();break;case"country":s=a===t.country.toLowerCase();break;case"channel":s=a===t.channel.toLowerCase();break}return!(!s||e.facets?.industry&&e.facets.industry!==t.industry||e.facets?.user_state&&e.facets.user_state!==t.user_state||e.facets?.campaign_stage&&e.facets.campaign_stage!==t.campaign_stage)}function pe(e){let t=0;return e.facets?.industry&&t++,e.facets?.user_state&&t++,e.facets?.campaign_stage&&t++,t}function Ie(e){let t=e.scope.level==="global"?"global":`${e.scope.level}:${e.scope.value}`,a=[];return e.facets?.industry&&a.push(`ind=${e.facets.industry}`),e.facets?.user_state&&a.push(`user=${e.facets.user_state}`),e.facets?.campaign_stage&&a.push(`stage=${e.facets.campaign_stage}`),a.length>0?`${t}[${a.join(",")}]`:t}function Pe(e,t,a){let s=t.filter(v=>v.key===e.key&&Le(v,a)).sort((v,f)=>{let y=de[v.scope.level]-de[f.scope.level];if(y!==0)return y;let b=pe(v)-pe(f);return b!==0?b:v.id.localeCompare(f.id)}),o=L(e.default_value),i="default",c="schema:default",u=e.owner,l=e.ttl_or_review_date,g,m=[],x=[],w=[{scope_level:"default",scope_label:"schema:default",input_value:L(e.default_value),resulting_value:L(o),action:"seed",note:`Seeded default (${e.merge_strategy})`}];e.merge_strategy==="locked_floor"&&typeof e.floor_value=="number"&&typeof o=="number"&&o<e.floor_value&&(o=e.floor_value,g=`Enforced schema locked floor (${e.floor_value})`),e.merge_strategy==="locked_floor"&&e.floor_items&&Array.isArray(o)&&(o=Array.from(new Set([...e.floor_items,...o])));for(let v of s){let f=Ie(v),y=L(v.value);switch(e.merge_strategy){case"override":{ue(o,y)||x.push({scope_level:i,scope_label:c,value:L(o),reason:`Overridden by ${f}`}),o=y,i=v.scope.level,c=f,u=v.owner||u,l=v.ttl_or_review_date||l,w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:L(o),action:"override",note:v.rationale||`Overridden at ${f}`});break}case"additive_union":{let b=Array.isArray(o)?o:[],n=Array.isArray(y)?y:[],_=[...b],R=[];for(let p of n)_.includes(p)||(_.push(p),R.push(p));o=_,R.length>0&&(i=v.scope.level,c=f,u=v.owner||u),w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:L(o),action:R.length>0?"union":"unchanged",note:R.length>0?`Added [${R.join(", ")}] via additive_union`:`No new items added by ${f}`});break}case"restricted_intersect":{let b=Array.isArray(o)?o:[],n=Array.isArray(y)?y:[],_=new Set(n),R=new Set(b),p=b.filter($=>_.has($)),k=n.filter($=>!R.has($)),h=b.filter($=>!_.has($));k.length>0&&m.push(...k);let C=L(o);o=p,ue(C,o)||(x.push({scope_level:i,scope_label:c,value:C,reason:`Narrowed at ${f} (removed: ${h.join(", ")||"none"})`}),i=v.scope.level,c=f,u=v.owner||u),w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:L(o),action:k.length>0?"blocked_expansion":h.length>0?"intersect":"unchanged",note:k.length>0?`Narrowed parent list; blocked unauthorized expansion [${k.join(", ")}]`:h.length>0?`Subtracted [${h.join(", ")}] from parent allowlist`:"Kept parent allowlist intact",...k.length>0?{blocked_items:k}:{}});break}case"locked_floor":{if(typeof o=="number"&&typeof y=="number"){let b=Math.max(o,e.floor_value??Number.NEGATIVE_INFINITY);if(y<b){let n=`Blocked downgrade to ${y} at ${f}; locked floor is ${b}`;g=n,x.push({scope_level:v.scope.level,scope_label:f,value:y,reason:n}),w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:b,action:"locked_clamp",note:n})}else y>b?(x.push({scope_level:i,scope_label:c,value:b,reason:`Raised floor from ${b} to ${y} at ${f}`}),o=y,i=v.scope.level,c=f,u=v.owner||u,g=`Raised locked floor to ${y} at ${f}`,w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:y,action:"override",note:`Strengthened floor to ${y}`})):w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:b,action:"unchanged",note:`Matches active locked floor ${b}`})}else if(Array.isArray(o)&&Array.isArray(y)){let b=new Set([...e.floor_items??[],...o]),n=Array.from(b).filter(R=>!y.includes(R)),_=Array.from(new Set([...b,...y]));n.length>0&&(g=`Preserved locked floor items [${n.join(", ")}] ignored by ${f}`),o=_,i=v.scope.level,c=f,w.push({scope_level:v.scope.level,scope_label:f,input_value:y,resulting_value:L(o),action:n.length>0?"locked_clamp":"union",note:n.length>0?g:`Preserved all floor items at ${f}`})}break}}}return{key:e.key,value:o,layer:e.layer,owning_domain:e.owning_domain,merge_strategy:e.merge_strategy,blast_radius:e.blast_radius,risk_tier:te(e.blast_radius,e.risk_tier),effective_owner:u,ttl_or_review_date:l,sourceProvenance:{winning_scope:i,winning_scope_label:c,merge_trace:w,shadowed_values:x,...g?{lock_reason:g}:{},blocked_additions:m,context_hash:a.context_hash}}}function M(e,t,a){let s="context_hash"in a?a:re(a),o=e.all().map(c=>Pe(c,t,s)),i={};for(let c of o)i[c.key]=c;return{runtime_context:s,cells:o,by_key:i}}function _e(e,t){let a={},s={};for(let o of e.cells)o.owning_domain===t&&(a[o.key]=L(o.value),s[o.key]={layer:o.layer,risk_tier:o.risk_tier,effective_owner:o.effective_owner,locked:!!o.sourceProvenance.lock_reason});return{domain:t,context_hash:e.runtime_context.context_hash,runtime_context:e.runtime_context,values:a,metadata:s}}var ve=12,me=20,Oe=[/\b(price|subtotal|total|discount|refund|tax|balance)\s*[*+\-/=]/i,/\b(eval|exec|function|return|sql|select|update|insert|delete)\s*\(/i,/\b(if|else|while|for)\s*\(/i,/=>/,/\$\{[^}]+\}/];function ge(e){let t=Array.isArray(e)?e:typeof e=="string"?[e]:[];for(let a of t)if(Oe.some(s=>s.test(a)))return!0;return!1}function Ne(e,t){let a=(e.facets?.industry?1:0)+(e.facets?.user_state?1:0)+(e.facets?.campaign_stage?1:0),s=e.condition_depth??(a>0?a:1),o=e.cross_domain_refs?.length??0,i=e.coupled_fields?.length??0,c=e.external_state_deps?.length??0,u=ge(e.value)||t?.layer==="presentation"&&/(price_calc|settlement|refund|discount_math|inventory_lock)/i.test(T(e.value)),l=s*3,g=o*5,m=i*2,x=u?10:0,w=c*4,v=l+g+m+x+w,f=v>me?"fail":v>ve?"warn":"pass";return{rule_id:e.id,key:e.key,condition_depth_score:l,cross_domain_score:g,coupled_fields_score:m,expr_mutation_score:x,external_deps_score:w,total_score:v,threshold:me,status:f}}function ye(e,t){let a=[];for(let s of e.all()){let o=t.filter(u=>u.key===s.key&&(u.scope.level==="country"||u.scope.level==="region")&&!u.facets?.user_state&&!u.facets?.campaign_stage),i=t.find(u=>u.key===s.key&&u.scope.level==="global"&&!u.facets?.industry&&!u.facets?.user_state&&!u.facets?.campaign_stage),c=new Map;for(let u of o){let l=T(u.value);if(i&&T(i.value)===l||!i&&T(s.default_value)===l)continue;let g=c.get(l);g||(g={value:Array.isArray(u.value)?[...u.value]:u.value,markets:new Set,ruleIds:[]},c.set(l,g)),g.markets.add(`${u.scope.level}:${u.scope.value}`),g.ruleIds.push(u.id)}for(let u of c.values())if(u.markets.size>=3){let l=Array.from(u.markets).sort();a.push({key:s.key,owning_domain:s.owning_domain,layer:s.layer,value:u.value,matching_markets:l,matching_rule_ids:u.ruleIds,recommended_target_scope:"global",rationale:`Identical override value (${JSON.stringify(u.value)}) appears across ${l.length} markets (${l.join(", ")}) \u2014 stabilized >= 3 contexts and eligible for Shared-Core promotion.`})}}return a}function ne(e,t,a,s){let i=ye(e,t).find(m=>m.key===a);if(!i)return{updatedRules:[...t],promoted:null};let c=e.getOrThrow(a),u=new Set(i.matching_rule_ids),l=t.filter(m=>!u.has(m.id)&&!(m.key===a&&m.scope.level==="global"&&!m.facets));return{updatedRules:[{id:`promoted-global-${a.replace(/\./g,"-")}`,key:a,author_domain:c.owning_domain,scope:{level:"global",value:"global"},value:Array.isArray(i.value)?[...i.value]:i.value,owner:s?.owner??c.owner,ttl_or_review_date:s?.ttl_or_review_date??c.ttl_or_review_date,rationale:`Promoted shared core from ${i.matching_markets.join(", ")} (>= 3 stabilized markets).`,hits_30d:1e3},...l],promoted:i}}function F(e,t,a){let s=a?.referenceDate??"2026-12-14",o=a?.contexts??z({industries:["retail"],user_states:["anonymous"]}),i=[],c=[];for(let n of e.all())(n.blast_radius==="safety"||n.blast_radius==="privacy")&&n.merge_strategy==="override"&&n.value_type==="number"&&i.push({code:"DCE_MISSING_LOCKED_FLOOR",severity:"error",key:n.key,domain:n.owning_domain,layer:n.layer,message:`Safety/privacy numeric key "${n.key}" uses "override" instead of "locked_floor", allowing child markets to weaken security controls.`,remediation:'Change merge_strategy to "locked_floor" and declare floor_value.',triage_target:"configuration"}),(n.default_value===void 0||n.default_value===null)&&i.push({code:"DCE_MISSING_DEFAULT",severity:"error",key:n.key,domain:n.owning_domain,layer:n.layer,message:`Schema key "${n.key}" lacks a safe fallback default_value.`,remediation:"Provide a deterministic non-null default_value on the schema."}),n.ttl_or_review_date<s&&i.push({code:"DCE_EXPIRED_REVIEW_TTL",severity:"warning",key:n.key,domain:n.owning_domain,layer:n.layer,message:`Schema review date ${n.ttl_or_review_date} is past ${s}.`,remediation:"Renew ttl_or_review_date or deprecate stale key."});let u=0,l=0,g=0;for(let n of t){(n.scope.level==="region"||n.scope.level==="country")&&g++,(n.hits_30d??1)===0&&(l++,i.push({code:"DCE_ZERO_HIT_STALE_RULE",severity:"warning",key:n.key,rule_id:n.id,domain:n.author_domain,message:`Rule "${n.id}" recorded 0 runtime hits in 30d (candidate for cleanup/archival).`,remediation:"Verify traffic routing or transition unused override to Deprecated/Archived."}));let _=e.get(n.key);if(!_){i.push({code:"DCE_UNREGISTERED_KEY",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,message:`Rule "${n.id}" writes unregistered key "${n.key}" (bypassing 4-layer schema isolation).`,remediation:`Register "${n.key}" in LayerRegistry with explicit layer, owning_domain, merge_strategy, and blast_radius.`});continue}(!n.owner||n.owner.trim().length===0)&&i.push({code:"DCE_MISSING_OWNER",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Rule "${n.id}" has no explicit owner.`,remediation:"Assign a domain or regional owner handle to prevent ownerless config sprawl."}),!n.ttl_or_review_date||!/^\d{4}-\d{2}-\d{2}$/.test(n.ttl_or_review_date)?i.push({code:"DCE_MISSING_TTL",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Rule "${n.id}" is missing a valid YYYY-MM-DD ttl_or_review_date.`,remediation:"Set ttl_or_review_date so temporary regional/campaign rules do not fossilize."}):n.ttl_or_review_date<s&&i.push({code:"DCE_EXPIRED_RULE_TTL",severity:"warning",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Rule "${n.id}" review TTL (${n.ttl_or_review_date}) has expired.`,remediation:"Review rule necessity or promote/retire it."}),n.author_domain!==_.owning_domain&&(u++,i.push({code:"DCE_CROSS_DOMAIN_WRITE",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Domain ACL violation: "${n.author_domain}" attempted to modify "${n.key}" owned by "${_.owning_domain}".`,remediation:`Emit "${n.author_domain}.*" context signals instead of writing into "${_.owning_domain}" policies.`,triage_target:"domain_model"})),ae(n.value,_.value_type)||i.push({code:"DCE_VALUE_TYPE_MISMATCH",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Rule "${n.id}" provides value incompatible with schema value_type "${_.value_type}".`,remediation:`Ensure rule value matches schema type "${_.value_type}".`}),_.merge_strategy==="locked_floor"&&typeof _.floor_value=="number"&&typeof n.value=="number"&&n.value<_.floor_value&&i.push({code:"DCE_LOCKED_FLOOR_VIOLATION",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Rule "${n.id}" attempts to set "${n.key}" to ${n.value}, below locked_floor ${_.floor_value}.`,remediation:`Keep value >= ${_.floor_value}; safety/compliance floors cannot be weakened by regional or growth overrides.`,triage_target:"domain_model"}),(ge(n.value)||_.layer==="presentation"&&(n.cross_domain_refs?.includes("commerce")||/(price_formula|settlement|refund_amount|entitlement_compute)/i.test(JSON.stringify(n.value))))&&i.push({code:"DCE_SHADOW_TRANSACTION",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Shadow-Transaction anti-pattern in "${n.id}" (${_.layer}): configuration attempts to compute pricing, entitlement, or conditional transaction math.`,remediation:`Remove expression/transaction math from ${_.layer} config; move behavioral logic to a Plugin or Commerce Domain Model.`,triage_target:"plugin"}),n.raw_attribute_reads&&n.raw_attribute_reads.length>0&&i.push({code:"DCE_RAW_ATTRIBUTE_LEAK",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,message:`Rule "${n.id}" inspects raw request attributes [${n.raw_attribute_reads.join(", ")}] instead of consuming the unified RuntimeContext.`,remediation:"Resolve market/surface attributes once at the edge into RuntimeContext; remove raw header/IP predicates."});let p=Ne(n,_);c.push(p),p.status==="fail"?i.push({code:"DCE_EXPLANATION_COST_EXCEEDED",severity:"error",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,explanation_cost:p.total_score,message:`Explanation Cost ${p.total_score} exceeds threshold ${p.threshold} on "${n.id}" (depth=${p.condition_depth_score}, crossDomain=${p.cross_domain_score}, expr=${p.expr_mutation_score}).`,remediation:"Configuration is masquerading as code. Refactor into a dedicated Plugin or Domain-Owned Service.",triage_target:"plugin"}):p.status==="warn"&&i.push({code:"DCE_EXPLANATION_COST_ELEVATED",severity:"warning",key:n.key,rule_id:n.id,domain:n.author_domain,layer:_.layer,explanation_cost:p.total_score,message:`Explanation Cost ${p.total_score} is elevated (>${ve}) on "${n.id}".`,remediation:"Consider simplifying condition facets or extracting structural differences into a Protocol.",triage_target:"protocol"})}let m=0,x=0,w=new Set;for(let n of o){let _=M(e,t,n),R=!!_.by_key["commerce.checkout.enabled"]?.value;for(let p of _.cells){p.sourceProvenance.lock_reason&&x++;let k=e.get(p.key);if(k){if(k.layer==="presentation"&&k.required_contract_fields&&k.required_contract_fields.length>0&&R&&Array.isArray(p.value)){let h=new Set(p.value),C=k.required_contract_fields.filter($=>!h.has($));if(C.length>0&&!k.fallback_behavior){let $=`${p.key}:${n.country}:${n.channel}:${C.join(",")}`;w.has($)||(w.add($),m++,i.push({code:"DCE_SILENT_200_CONTRACT_DROP",severity:"error",key:p.key,domain:k.owning_domain,layer:k.layer,message:`HTTP 200-OK Silent Failure in ${n.country}/${n.channel}: "${p.key}" drops mandatory Commerce contract field(s) [${C.join(", ")}] while commerce.checkout.enabled=true and no fallback_behavior exists.`,remediation:`Restore [${C.join(", ")}] in "${p.key}" or declare a typed fallback contract in the Protocol.`,triage_target:"protocol"}))}}if(p.key==="commerce.payment.allowed_methods"&&R&&Array.isArray(p.value)&&p.value.length===0){let h=`${p.key}:${n.country}:${n.channel}:empty`;w.has(h)||(w.add(h),m++,i.push({code:"DCE_SILENT_200_ZERO_SUPPLY",severity:"error",key:p.key,domain:k.owning_domain,layer:k.layer,message:`HTTP 200-OK Silent Failure in ${n.country}/${n.channel}: "${p.key}" intersected down to 0 allowed payment methods while checkout is enabled.`,remediation:`Ensure at least one valid payment method survives restricted_intersect in ${n.country}/${n.channel}.`,triage_target:"configuration"}))}if(k.layer==="orchestration"&&k.required_stages&&Array.isArray(p.value)){let h=k.required_stages.filter(S=>!p.value.toString().includes(S)),C=p.value.indexOf("policy_eval"),$=p.value.indexOf("render"),K=C!==-1&&$!==-1&&$<C;if(h.length>0||K){let S=`${p.key}:${n.country}:${n.channel}:orch`;w.has(S)||(w.add(S),m++,i.push({code:"DCE_SILENT_200_ORCHESTRATION_BYPASS",severity:"error",key:p.key,domain:k.owning_domain,layer:k.layer,message:`Orchestration safety failure in ${n.country}/${n.channel}: "${p.key}" ${h.length>0?`omits [${h.join(", ")}]`:"renders before policy_eval"}.`,remediation:"Preserve bounded stage sequence ending with render after policy_eval and protocol_shape.",triage_target:"protocol"}))}}}}}let v=ye(e,t);for(let n of v)i.push({code:"DCE_SHARED_CORE_PROMOTION",severity:"info",key:n.key,domain:n.owning_domain,layer:n.layer,message:n.rationale,remediation:`Run "dce promote --key ${n.key}" to consolidate ${n.matching_markets.length} regional overrides into global core.`,triage_target:"configuration"});let f=i.filter(n=>n.severity==="error").length,y=i.filter(n=>n.severity==="warning").length,b=c.reduce((n,_)=>Math.max(n,_.total_score),0);return{passed:f===0,error_count:f,warning_count:y,diagnostics:i,explanation_costs:c,promotion_candidates:v,scorecard:{total_schemas:e.all().length,total_rules:t.length,regional_override_count:g,zero_hit_stale_rules:l,max_explanation_cost:b,shared_core_promotion_ready:v.length,silent_200_risks:m,cross_domain_violations:u,locked_floor_enforcements:x}}}var fe={none:0,low:1,medium:2,high:3,critical:4};function J(e,t,a,s){let o=s??z({industries:["retail","digital_goods","b2b"],user_states:["anonymous"]}),i=[],c=new Set,u=new Set,l=0,g=0,m=0,x=0;for(let w of o){let v=M(e,t,w),f=M(e,a,w),y=[],b=[],n=new Set,_="none";for(let p of e.all()){let k=v.by_key[p.key],h=f.by_key[p.key],C=T(k.value)!==T(h.value),$=h.sourceProvenance.blocked_additions.length>0,K=h.sourceProvenance.merge_trace.some(O=>O.action==="locked_clamp");(C||$||K)&&(y.push({key:p.key,layer:p.layer,owning_domain:p.owning_domain,blast_radius:p.blast_radius,risk_tier:h.risk_tier,before:k.value,after:h.value,winning_scope_before:k.sourceProvenance.winning_scope_label,winning_scope_after:h.sourceProvenance.winning_scope_label,blocked_additions:h.sourceProvenance.blocked_additions,...h.sourceProvenance.lock_reason?{lock_reason:h.sourceProvenance.lock_reason}:{}}),n.add(p.blast_radius),u.add(p.owning_domain),fe[h.risk_tier]>fe[_]&&(_=h.risk_tier));let S=!!f.by_key["commerce.checkout.enabled"]?.value;if(p.layer==="presentation"&&p.required_contract_fields&&S&&Array.isArray(h.value)){let O=p.required_contract_fields.filter(V=>!h.value.includes(V));O.length>0&&!p.fallback_behavior&&b.push(`Drops [${O.join(", ")}] in ${p.key} while checkout is enabled`)}p.key==="commerce.payment.allowed_methods"&&S&&Array.isArray(h.value)&&h.value.length===0&&b.push("Zero payment methods survive restricted_intersect")}let R=y.length>0||b.length>0;R&&(l++,c.add(w.country),_==="critical"&&g++,_==="high"&&m++,b.length>0&&x++),i.push({context:w,changed:R,highest_risk_tier:_,blast_radius_tags:Array.from(n),key_diffs:y,silent_200_errors:b})}return{total_cells:o.length,changed_cells:l,critical_cells_touched:g,high_cells_touched:m,affected_markets:Array.from(c).sort(),affected_domains:Array.from(u).sort(),silent_200_count:x,cells:i}}var I=class extends Error{code;constructor(t,a){super(a),this.name="GovernanceError",this.code=t}},be=["Draft","Validating","PendingReview","Scheduled","Canary","Active","Deprecated","Archived","Rejected","RolledBack"],X={Draft:["Validating"],Validating:["PendingReview","Rejected"],PendingReview:["Scheduled","Rejected"],Scheduled:["Canary"],Canary:["Active","RolledBack"],Active:["Deprecated","RolledBack"],Deprecated:["Archived"],Archived:[],Rejected:["Draft"],RolledBack:["Draft"]},Me={max_http_5xx_rate:.005,max_silent_200_price_drops:0,max_attribution_drop_pct:2,max_entitlement_mismatches:0};function he(e,t,a){let s={low:1,medium:2,high:3,critical:4},o="low";if(a.critical_cells_touched>0)return"critical";a.high_cells_touched>0&&(o="high");for(let i of t){let c=e.get(i.key);c?.risk_tier&&s[c.risk_tier]>s[o]&&(o=c.risk_tier)}return o}function j(e,t){if(!X[e].includes(t))throw new I("INVALID_STATE_TRANSITION",`Transition "${e} -> ${t}" is prohibited. Allowed from ${e}: [${X[e].join(", ")||"none"}].`)}function q(e,t){if(e.type==="agent"||e.role==="agent")throw new I("AGENT_APPROVAL_FORBIDDEN",`AI agents cannot execute governance action "${t}". Agents are restricted to read-only checks and Draft proposals.`)}var Z=class{registry;snapshots=new Map;releases=new Map;activeSnapshotHash=null;activeReleaseId=null;sequence=0;constructor(t,a){if(this.registry=t,a){let s=B(a.rules);this.snapshots.set(s,{snapshot_hash:s,label:a.title??"Baseline Active Snapshot",created_at:"2026-12-14T00:00:00Z",rules:structuredClone(a.rules)});let o=a.release_id??"REL-BASELINE-000";this.releases.set(o,{release_id:o,title:a.title??"Baseline Governed Snapshot",state:"Active",risk_tier:"critical",requires_two_person_approval:!0,snapshot_hash:s,previous_active_snapshot_hash:null,rules:structuredClone(a.rules),approvals:{domain_owner:{actor_id:"alice.commerce",domain:"commerce",at:"2026-12-14T00:00:00Z"},regional_lead:{actor_id:"kenji.apac",region:"apac",at:"2026-12-14T00:00:00Z"}},audit_trail:[{timestamp:"2026-12-14T00:00:00Z",from:null,to:"Active",actor_id:"alice.commerce",actor_type:"human",actor_role:"domain_owner",note:"Seeded initial verified active snapshot"}]}),this.activeSnapshotHash=s,this.activeReleaseId=o}}getActiveSnapshot(){return this.activeSnapshotHash?this.snapshots.get(this.activeSnapshotHash)??null:null}getRelease(t){let a=this.releases.get(t);if(!a)throw new I("RELEASE_NOT_FOUND",`Release "${t}" not found.`);return a}listReleases(){return Array.from(this.releases.values())}createDraft(t,a,s,o=new Date().toISOString()){this.sequence++;let i=`REL-${String(this.sequence).padStart(4,"0")}`,c=structuredClone(a),u=B(c);this.snapshots.set(u,{snapshot_hash:u,label:t,created_at:o,rules:c});let l=this.getActiveSnapshot()?.rules??[],g=J(this.registry,l,c),m=he(this.registry,c,g),x={release_id:i,title:t,state:"Draft",risk_tier:m,requires_two_person_approval:m==="high"||m==="critical",snapshot_hash:u,previous_active_snapshot_hash:this.activeSnapshotHash,rules:c,blast_radius:g,approvals:{},audit_trail:[{timestamp:o,from:null,to:"Draft",actor_id:s.id,actor_type:s.type,actor_role:s.role,note:s.type==="agent"?"Agent submitted Draft proposal (human review required)":"Author created Draft release"}]};return this.releases.set(i,x),x}submitAndValidate(t,a,s=new Date().toISOString()){let o=this.getRelease(t);j(o.state,"Validating"),o.audit_trail.push({timestamp:s,from:o.state,to:"Validating",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:"Entered automated static boundary linter & silent-200 verification"}),o.state="Validating";let i=F(this.registry,o.rules),c=this.getActiveSnapshot()?.rules??[],u=J(this.registry,c,o.rules);if(o.lint_report=i,o.blast_radius=u,o.risk_tier=he(this.registry,o.rules,u),o.requires_two_person_approval=o.risk_tier==="high"||o.risk_tier==="critical",!i.passed){j("Validating","Rejected");let l=i.diagnostics.find(m=>m.severity==="error"),g=l?`${l.code}: ${l.message}`:`Failed boundary linter with ${i.error_count} error(s)`;return o.state="Rejected",o.rejection_reason=g,o.audit_trail.push({timestamp:s,from:"Validating",to:"Rejected",actor_id:"system.linter",actor_type:"human",actor_role:"operator",note:g}),o}return j("Validating","PendingReview"),o.state="PendingReview",o.audit_trail.push({timestamp:s,from:"Validating",to:"PendingReview",actor_id:"system.linter",actor_type:"human",actor_role:"operator",note:`Lint passed (${u.changed_cells} matrix cells impacted, risk=${o.risk_tier})`}),o}approve(t,a,s=new Date().toISOString()){q(a,"approve");let o=this.getRelease(t);if(o.state!=="PendingReview")throw new I("INVALID_STATE_TRANSITION",`Cannot approve release "${t}" in state "${o.state}". Must be "PendingReview".`);if(a.role==="domain_owner"){if(o.approvals.regional_lead&&o.approvals.regional_lead.actor_id===a.id)throw new I("TWO_PERSON_SAME_ACTOR",`Two-person approval requires distinct domain_owner and regional_lead (got "${a.id}" twice).`);o.approvals.domain_owner={actor_id:a.id,...a.domain?{domain:a.domain}:{},at:s}}else if(a.role==="regional_lead"){if(o.approvals.domain_owner&&o.approvals.domain_owner.actor_id===a.id)throw new I("TWO_PERSON_SAME_ACTOR",`Two-person approval requires distinct domain_owner and regional_lead (got "${a.id}" twice).`);o.approvals.regional_lead={actor_id:a.id,...a.region?{region:a.region}:{},at:s}}else{if(o.requires_two_person_approval)throw new I("TWO_PERSON_ROLE_REQUIRED",`High/critical release "${t}" requires explicit domain_owner and regional_lead approvals.`);o.approvals.domain_owner={actor_id:a.id,at:s}}return(o.requires_two_person_approval?!!(o.approvals.domain_owner&&o.approvals.regional_lead):!!(o.approvals.domain_owner||o.approvals.regional_lead))?(j("PendingReview","Scheduled"),o.state="Scheduled",o.audit_trail.push({timestamp:s,from:"PendingReview",to:"Scheduled",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:o.requires_two_person_approval?`Two-person approval satisfied (${o.approvals.domain_owner.actor_id} + ${o.approvals.regional_lead.actor_id})`:`Single-owner low-risk approval granted by ${a.id}`})):o.audit_trail.push({timestamp:s,from:"PendingReview",to:"PendingReview",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:`Recorded ${a.role} approval; awaiting second distinct sign-off`}),o}reject(t,a,s,o=new Date().toISOString()){q(a,"reject");let i=this.getRelease(t);j(i.state,"Rejected");let c=i.state;return i.state="Rejected",i.rejection_reason=s,i.audit_trail.push({timestamp:o,from:c,to:"Rejected",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:s}),i}rolloutCanary(t,a,s=10,o=new Date().toISOString()){q(a,"rolloutCanary");let i=this.getRelease(t);return j(i.state,"Canary"),i.state="Canary",i.canary_metrics={http_5xx_rate:5e-4,silent_200_price_drops:0,attribution_drop_pct:.1,entitlement_mismatches:0,canary_traffic_pct:s},i.audit_trail.push({timestamp:o,from:"Scheduled",to:"Canary",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:`Started canary rollout at ${s}% traffic (snapshot ${i.snapshot_hash.slice(0,12)})`}),i}evaluateCanary(t,a,s,o=Me,i=new Date().toISOString()){q(a,"evaluateCanary");let c=this.getRelease(t);if(c.state!=="Canary")throw new I("INVALID_STATE_TRANSITION",`Cannot evaluate canary for "${t}" in state "${c.state}".`);c.canary_metrics={...s};let u=[];if(s.http_5xx_rate>o.max_http_5xx_rate&&u.push(`http_5xx_rate=${s.http_5xx_rate} > ${o.max_http_5xx_rate}`),s.silent_200_price_drops>o.max_silent_200_price_drops&&u.push(`silent_200_price_drops=${s.silent_200_price_drops} > ${o.max_silent_200_price_drops}`),s.attribution_drop_pct>o.max_attribution_drop_pct&&u.push(`attribution_drop_pct=${s.attribution_drop_pct}% > ${o.max_attribution_drop_pct}%`),s.entitlement_mismatches>o.max_entitlement_mismatches&&u.push(`entitlement_mismatches=${s.entitlement_mismatches} > ${o.max_entitlement_mismatches}`),u.length>0)return this.rollback(t,a,`Canary guardrail breach: ${u.join("; ")}`,i);if(j("Canary","Active"),this.activeReleaseId&&this.activeReleaseId!==t){let l=this.releases.get(this.activeReleaseId);l&&l.state==="Active"&&(l.state="Deprecated",l.audit_trail.push({timestamp:i,from:"Active",to:"Deprecated",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:`Superseded by ${t}`}))}return c.previous_active_snapshot_hash=this.activeSnapshotHash,c.state="Active",this.activeSnapshotHash=c.snapshot_hash,this.activeReleaseId=t,c.audit_trail.push({timestamp:i,from:"Canary",to:"Active",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:`Canary guardrails passed (0 silent-200 drops, 5xx=${s.http_5xx_rate}); promoted to Active`}),c}rollback(t,a,s,o=new Date().toISOString()){q(a,"rollback");let i=performance.now(),c=this.getRelease(t);j(c.state,"RolledBack");let u=c.state;if(c.previous_active_snapshot_hash){let l=this.snapshots.get(c.previous_active_snapshot_hash);if(!l)throw new I("SNAPSHOT_MISSING",`Cannot rollback: immutable snapshot "${c.previous_active_snapshot_hash}" missing.`);this.activeSnapshotHash=l.snapshot_hash}if(this.activeReleaseId===t){let l=Array.from(this.releases.values()).find(g=>g.snapshot_hash===c.previous_active_snapshot_hash);l&&(l.state="Active",this.activeReleaseId=l.release_id)}return c.state="RolledBack",c.rollback_mttr_ms=Math.max(1,Math.round(performance.now()-i)),c.audit_trail.push({timestamp:o,from:u,to:"RolledBack",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:`${s} \u2014 restored immutable snapshot ${this.activeSnapshotHash?.slice(0,12)??"none"} in ${c.rollback_mttr_ms}ms`}),c}archive(t,a,s=new Date().toISOString()){q(a,"archive");let o=this.getRelease(t);return j(o.state,"Archived"),o.state="Archived",o.audit_trail.push({timestamp:s,from:"Deprecated",to:"Archived",actor_id:a.id,actor_type:a.type,actor_role:a.role,note:"Decommissioned and archived zero-hit snapshot"}),o}revise(t,a,s,o=new Date().toISOString()){let i=this.getRelease(t);j(i.state,"Draft");let c=i.state,u=structuredClone(a),l=B(u);return this.snapshots.set(l,{snapshot_hash:l,label:`${i.title} (revised)`,created_at:o,rules:u}),i.state="Draft",i.rules=u,i.snapshot_hash=l,i.approvals={},i.rejection_reason=void 0,i.audit_trail.push({timestamp:o,from:c,to:"Draft",actor_id:s.id,actor_type:s.type,actor_role:s.role,note:"Reopened in Draft with revised rule set"}),i}};function ie(e,t,a,s){let o=e.getOrThrow(a),i=M(e,t,s),c=i.by_key[a],u=c.sourceProvenance.winning_scope==="default"?"DEFAULT":c.layer==="capability"&&c.value===!1?"DISABLED":"TARGETING_MATCH",l=c.sourceProvenance.winning_scope_label.replace(/[^a-zA-Z0-9:._-]/g,"_");return{key:c.key,value:c.value,reason:u,variant:`${l}#${i.runtime_context.context_hash.slice(0,8)}`,metadata:{layer:o.layer,owning_domain:o.owning_domain,merge_strategy:o.merge_strategy,blast_radius:o.blast_radius,risk_tier:c.risk_tier,effective_owner:c.effective_owner,context_hash:i.runtime_context.context_hash,winning_scope:c.sourceProvenance.winning_scope,...c.sourceProvenance.lock_reason?{lock_reason:c.sourceProvenance.lock_reason}:{}}}}function we(e,t,a){let s=M(e,t,a),o=B(t),i=s.cells.map(c=>ie(e,t,c.key,s.runtime_context));return{spec:"ofrep-v1",snapshot_hash:o,context_hash:s.runtime_context.context_hash,flags:i}}var ke=20261214,je=[{key:"commerce.checkout.enabled",owning_domain:"commerce",layer:"capability",merge_strategy:"override",value_type:"boolean",ttl_or_review_date:"2027-06-30",blast_radius:"money",carrier_type:"parameter",owner:"commerce-core-lead",default_value:!0,description:"Master capability switch for commercial checkout execution."},{key:"commerce.bnpl.enabled",owning_domain:"commerce",layer:"capability",merge_strategy:"override",value_type:"boolean",ttl_or_review_date:"2027-03-31",blast_radius:"money",carrier_type:"parameter",owner:"commerce-payments-lead",default_value:!1,description:"Buy-now-pay-later installment capability per market/industry."},{key:"search.semantic_rerank.enabled",owning_domain:"search",layer:"capability",merge_strategy:"override",value_type:"boolean",ttl_or_review_date:"2027-04-30",blast_radius:"high_traffic",carrier_type:"parameter",owner:"search-ranking-lead",default_value:!0,description:"Enables neural semantic reranking after lexical recall."},{key:"growth.referral_widget.enabled",owning_domain:"growth",layer:"capability",merge_strategy:"override",value_type:"boolean",ttl_or_review_date:"2027-02-28",blast_radius:"entitlement",carrier_type:"parameter",owner:"growth-acquisition-lead",default_value:!0,description:"Controls referral reward entry eligibility in post-purchase surface."},{key:"content.ugc_reviews.enabled",owning_domain:"content",layer:"capability",merge_strategy:"override",value_type:"boolean",ttl_or_review_date:"2027-06-30",blast_radius:"safety",carrier_type:"parameter",owner:"content-trust-lead",default_value:!0,description:"Enables moderated user-generated product reviews."},{key:"commerce.checkout.currency",owning_domain:"commerce",layer:"business_policy",merge_strategy:"override",value_type:"string",ttl_or_review_date:"2027-12-31",blast_radius:"money",carrier_type:"parameter",owner:"commerce-settlement-lead",default_value:"USD",description:"Settlement and customer-facing checkout currency."},{key:"commerce.payment.allowed_methods",owning_domain:"commerce",layer:"business_policy",merge_strategy:"restricted_intersect",value_type:"string_array",ttl_or_review_date:"2027-06-30",blast_radius:"money",carrier_type:"parameter",owner:"commerce-payments-lead",default_value:["card","apple_pay","google_pay","paypal","cod","konbini","sepa"],description:"Allowlist of payment rails; child markets can narrow via restricted_intersect without expanding parent constraints."},{key:"commerce.tax.display_mode",owning_domain:"commerce",layer:"business_policy",merge_strategy:"override",value_type:"string",ttl_or_review_date:"2027-12-31",blast_radius:"money",carrier_type:"parameter",owner:"commerce-tax-lead",default_value:"tax_exclusive",description:"Whether catalog prices render VAT/GST inclusive or tax-exclusive."},{key:"commerce.fraud.verification_floor",owning_domain:"commerce",layer:"business_policy",merge_strategy:"locked_floor",value_type:"number",floor_value:2,ttl_or_review_date:"2027-12-31",blast_radius:"safety",carrier_type:"parameter",owner:"commerce-risk-lead",default_value:2,description:"Minimum mandatory 3DS/KYC verification level (cannot be weakened below floor=2)."},{key:"commerce.refund.auto_approve_window_hours",owning_domain:"commerce",layer:"business_policy",merge_strategy:"override",value_type:"number",ttl_or_review_date:"2027-03-31",blast_radius:"money",carrier_type:"parameter",owner:"commerce-settlement-lead",default_value:12,description:"Self-service instant refund threshold window in hours."},{key:"operations.compliance.disclosures",owning_domain:"operations",layer:"business_policy",merge_strategy:"additive_union",value_type:"string_array",ttl_or_review_date:"2027-12-31",blast_radius:"privacy",carrier_type:"parameter",owner:"ops-legal-counsel",default_value:["terms_of_service","privacy_notice"],description:"Mandatory legal and privacy notices accumulated along market + channel hierarchy."},{key:"search.ranking.min_stock_threshold",owning_domain:"search",layer:"business_policy",merge_strategy:"override",value_type:"number",ttl_or_review_date:"2027-06-30",blast_radius:"high_traffic",carrier_type:"parameter",owner:"search-ranking-lead",default_value:3,description:"Minimum available inventory units required for top organic placement."},{key:"growth.campaign.banner_variant",owning_domain:"growth",layer:"business_policy",merge_strategy:"override",value_type:"string",ttl_or_review_date:"2027-01-31",blast_radius:"entitlement",carrier_type:"parameter",owner:"growth-lifecycle-lead",default_value:"evergreen_standard",description:"Growth campaign banner context input consumed by Presentation without altering prices."},{key:"presentation.product_card.fields",owning_domain:"commerce",layer:"presentation",merge_strategy:"override",value_type:"string_array",required_contract_fields:["title","price","currency"],ttl_or_review_date:"2027-06-30",blast_radius:"money",carrier_type:"protocol_shape",owner:"commerce-surface-lead",default_value:["title","price","currency","rating","tax_label"],description:"Visible fields in product card protocol; must preserve title, price, and currency when checkout is active."},{key:"presentation.locale.date_format",owning_domain:"content",layer:"presentation",merge_strategy:"override",value_type:"string",ttl_or_review_date:"2027-12-31",blast_radius:"cosmetic",carrier_type:"parameter",owner:"content-l10n-lead",default_value:"YYYY-MM-DD",description:"Low-blast-radius display date format for editorial timestamps."},{key:"orchestration.checkout.stages",owning_domain:"operations",layer:"orchestration",merge_strategy:"override",value_type:"stage_list",required_stages:["resolve_context","policy_eval","protocol_shape","render"],ttl_or_review_date:"2027-06-30",blast_radius:"money",carrier_type:"protocol_shape",owner:"ops-platform-architect",default_value:["resolve_context","policy_eval","inventory_reserve","protocol_shape","render"],description:"Bounded DAG execution order across isolated domains (never contains mutations or loops)."}];function xe(){return new W(je)}var Be=[{id:"rule-global-payment-pool",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"global",value:"global"},value:["card","apple_pay","google_pay","paypal","cod","konbini","sepa"],owner:"commerce-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"Global supported settlement rails pool before regional narrowing.",hits_30d:184200},{id:"rule-global-fraud-floor",key:"commerce.fraud.verification_floor",author_domain:"commerce",scope:{level:"global",value:"global"},value:2,owner:"commerce-risk-lead",ttl_or_review_date:"2027-12-31",rationale:"Global anti-fraud compliance baseline floor.",hits_30d:184200},{id:"rule-global-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"global",value:"global"},value:["terms_of_service","privacy_notice"],owner:"ops-legal-counsel",ttl_or_review_date:"2027-12-31",rationale:"Mandatory global privacy and terms notices.",hits_30d:184200},{id:"rule-eu-payments",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"region",value:"eu"},value:["card","apple_pay","sepa","paypal"],owner:"eu-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"EU narrows global rails to PSD2-compliant methods.",hits_30d:42100},{id:"rule-eu-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"region",value:"eu"},value:["gdpr_right_to_erasure"],owner:"eu-legal-lead",ttl_or_review_date:"2027-12-31",rationale:"Add GDPR statutory disclosure across EU markets.",hits_30d:42100},{id:"rule-apac-bnpl",key:"commerce.bnpl.enabled",author_domain:"commerce",scope:{level:"region",value:"apac"},value:!0,owner:"apac-commerce-lead",ttl_or_review_date:"2027-03-31",rationale:"Enable installment checkout across APAC retail markets.",hits_30d:68400},{id:"rule-us-currency",key:"commerce.checkout.currency",author_domain:"commerce",scope:{level:"country",value:"US"},value:"USD",owner:"us-commerce-lead",ttl_or_review_date:"2027-12-31",rationale:"US domestic USD settlement.",hits_30d:71200},{id:"rule-us-payments",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"US"},value:["card","apple_pay","google_pay","paypal"],owner:"us-commerce-lead",ttl_or_review_date:"2027-06-30",rationale:"Subtract COD, Konbini, and SEPA in US checkout.",hits_30d:71200},{id:"rule-us-bnpl",key:"commerce.bnpl.enabled",author_domain:"commerce",scope:{level:"country",value:"US"},value:!0,owner:"us-commerce-lead",ttl_or_review_date:"2027-03-31",rationale:"Enable US BNPL provider.",hits_30d:71200},{id:"rule-uk-currency",key:"commerce.checkout.currency",author_domain:"commerce",scope:{level:"country",value:"UK"},value:"GBP",owner:"uk-commerce-lead",ttl_or_review_date:"2027-12-31",rationale:"UK GBP settlement.",hits_30d:42100},{id:"rule-uk-tax",key:"commerce.tax.display_mode",author_domain:"commerce",scope:{level:"country",value:"UK"},value:"vat_inclusive",owner:"uk-tax-lead",ttl_or_review_date:"2027-12-31",rationale:"UK consumer law requires VAT-inclusive catalog pricing.",hits_30d:42100},{id:"rule-uk-payments-subtract-sepa",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"UK"},value:["card","apple_pay","paypal"],owner:"uk-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"Solves Shopify child-cannot-subtract gap: UK subtracts SEPA from EU parent rails.",hits_30d:42100},{id:"rule-uk-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"country",value:"UK"},value:["uk_consumer_rights_2015"],owner:"uk-legal-lead",ttl_or_review_date:"2027-12-31",rationale:"Add UK Consumer Rights Act 2015 disclosure.",hits_30d:42100},{id:"rule-jp-currency",key:"commerce.checkout.currency",author_domain:"commerce",scope:{level:"country",value:"JP"},value:"JPY",owner:"jp-commerce-lead",ttl_or_review_date:"2027-12-31",rationale:"Japan JPY zero-decimal currency.",hits_30d:31500},{id:"rule-jp-tax",key:"commerce.tax.display_mode",author_domain:"commerce",scope:{level:"country",value:"JP"},value:"vat_inclusive",owner:"jp-tax-lead",ttl_or_review_date:"2027-12-31",rationale:"Japan total-price (consumption tax inclusive) display law.",hits_30d:31500},{id:"rule-jp-payments",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"JP"},value:["card","apple_pay","konbini"],owner:"jp-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"JP narrows global pool to credit cards, Apple Pay, and Konbini.",hits_30d:31500},{id:"rule-jp-fraud-floor-raise",key:"commerce.fraud.verification_floor",author_domain:"commerce",scope:{level:"country",value:"JP"},value:3,owner:"jp-risk-lead",ttl_or_review_date:"2027-12-31",rationale:"Japan EMV 3DS 2.0 mandate strengthens fraud floor from 2 to 3.",hits_30d:31500},{id:"rule-jp-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"country",value:"JP"},value:["tokushoho_notice"],owner:"jp-legal-lead",ttl_or_review_date:"2027-12-31",rationale:"Japan Specified Commercial Transactions Act notice.",hits_30d:31500},{id:"rule-jp-date-format",key:"presentation.locale.date_format",author_domain:"content",scope:{level:"country",value:"JP"},value:"YYYY\u5E74MM\u6708DD\u65E5",owner:"jp-l10n-lead",ttl_or_review_date:"2027-12-31",rationale:"Localized Japanese date formatting.",hits_30d:31500},{id:"rule-id-currency",key:"commerce.checkout.currency",author_domain:"commerce",scope:{level:"country",value:"ID"},value:"IDR",owner:"id-commerce-lead",ttl_or_review_date:"2027-12-31",rationale:"Indonesia IDR settlement.",hits_30d:19800},{id:"rule-id-payments",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"ID"},value:["card","google_pay","cod"],owner:"id-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"Indonesia allows card, Google Pay, and Cash-on-Delivery for retail.",hits_30d:19800},{id:"rule-id-digital-no-cod",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"ID"},facets:{industry:"digital_goods"},value:["card","google_pay"],owner:"id-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"Digital goods in Indonesia subtract COD via restricted_intersect.",hits_30d:4400},{id:"rule-id-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"country",value:"ID"},value:["kominfo_pse_notice"],owner:"id-legal-lead",ttl_or_review_date:"2027-12-31",rationale:"Kominfo electronic system operator disclosure.",hits_30d:19800},{id:"rule-sg-currency",key:"commerce.checkout.currency",author_domain:"commerce",scope:{level:"country",value:"SG"},value:"SGD",owner:"sg-commerce-lead",ttl_or_review_date:"2027-12-31",rationale:"Singapore SGD settlement.",hits_30d:19600},{id:"rule-sg-tax",key:"commerce.tax.display_mode",author_domain:"commerce",scope:{level:"country",value:"SG"},value:"vat_inclusive",owner:"sg-tax-lead",ttl_or_review_date:"2027-12-31",rationale:"Singapore GST-inclusive pricing.",hits_30d:19600},{id:"rule-sg-payments",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"SG"},value:["card","apple_pay","google_pay","paypal"],owner:"sg-payments-lead",ttl_or_review_date:"2027-06-30",rationale:"Singapore cashless rails.",hits_30d:19600},{id:"rule-sg-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"country",value:"SG"},value:["pdpa_consent_notice"],owner:"sg-legal-lead",ttl_or_review_date:"2027-12-31",rationale:"Singapore PDPA disclosure.",hits_30d:19600},{id:"rule-us-refund-window-24",key:"commerce.refund.auto_approve_window_hours",author_domain:"commerce",scope:{level:"country",value:"US"},value:24,owner:"us-commerce-lead",ttl_or_review_date:"2027-03-31",rationale:"US raised instant refund window to 24h.",hits_30d:12e3},{id:"rule-uk-refund-window-24",key:"commerce.refund.auto_approve_window_hours",author_domain:"commerce",scope:{level:"country",value:"UK"},value:24,owner:"uk-commerce-lead",ttl_or_review_date:"2027-03-31",rationale:"UK copied 24h instant refund window.",hits_30d:9400},{id:"rule-sg-refund-window-24",key:"commerce.refund.auto_approve_window_hours",author_domain:"commerce",scope:{level:"country",value:"SG"},value:24,owner:"sg-commerce-lead",ttl_or_review_date:"2027-03-31",rationale:"SG independently configured identical 24h refund window.",hits_30d:5100},{id:"rule-app-disclosures",key:"operations.compliance.disclosures",author_domain:"operations",scope:{level:"channel",value:"app"},value:["app_tracking_transparency"],owner:"mobile-privacy-lead",ttl_or_review_date:"2027-12-31",rationale:"Mobile App Store requires ATT privacy disclosure.",hits_30d:95200},{id:"rule-app-product-card",key:"presentation.product_card.fields",author_domain:"commerce",scope:{level:"channel",value:"app"},value:["title","price","currency","rating"],owner:"commerce-surface-lead",ttl_or_review_date:"2027-06-30",rationale:"Compact mobile product card preserving mandatory price + currency contract.",hits_30d:95200},{id:"rule-web-product-card",key:"presentation.product_card.fields",author_domain:"commerce",scope:{level:"channel",value:"web"},value:["title","price","currency","rating","seller_badge","tax_label"],owner:"commerce-surface-lead",ttl_or_review_date:"2027-06-30",rationale:"Desktop web product card with tax label and seller badge.",hits_30d:89e3},{id:"rule-app-orchestration",key:"orchestration.checkout.stages",author_domain:"operations",scope:{level:"channel",value:"app"},value:["resolve_context","policy_eval","biometric_gate","inventory_reserve","protocol_shape","render"],owner:"ops-platform-architect",ttl_or_review_date:"2027-06-30",rationale:"Mobile checkout injects bounded biometric_gate stage after policy_eval.",hits_30d:95200}];function D(e){let t=structuredClone(Be);switch(e){case"baseline":return{id:"baseline",title:"Governed Multi-Market Baseline (Seed 20261214)",description:"Clean 4-layer configuration across US/UK/JP/ID/SG with restricted_intersect payment narrowing, locked_floor safety bounds, and 2 shared-core promotion candidates.",rules:t};case"uk_bnpl_rollout":return{id:"uk_bnpl_rollout",title:"UK BNPL Rollout + Refund Core Promotion (Valid Critical Release)",description:"Enables BNPL capability in UK retail and promotes 24h refund window to global core; passes static boundary lint and requires 2-person approval.",rules:[...t.filter(a=>!["rule-us-refund-window-24","rule-uk-refund-window-24","rule-sg-refund-window-24"].includes(a.id)),{id:"rule-uk-bnpl-enable",key:"commerce.bnpl.enabled",author_domain:"commerce",scope:{level:"country",value:"UK"},facets:{industry:"retail"},value:!0,owner:"uk-commerce-lead",ttl_or_review_date:"2027-06-30",rationale:"Launch UK BNPL capability under FCA compliance.",hits_30d:1200},{id:"promoted-global-refund-window-24",key:"commerce.refund.auto_approve_window_hours",author_domain:"commerce",scope:{level:"global",value:"global"},value:24,owner:"commerce-settlement-lead",ttl_or_review_date:"2027-06-30",rationale:"Promoted 24h instant refund window after 3 markets stabilized.",hits_30d:26500}]};case"uk_payment_narrowing":return{id:"uk_payment_narrowing",title:"Merge Guardrails: Intersect Expansion & Floor Clamp",description:'UK Web tries to add unauthorized "crypto_voucher" via restricted_intersect (blocked!) and ID Flash Sale attempts to lower fraud verification floor to 1 (clamped to floor=2).',rules:[...t.filter(a=>a.id!=="rule-uk-payments-subtract-sepa"),{id:"rule-uk-payments-expansion-attempt",key:"commerce.payment.allowed_methods",author_domain:"commerce",scope:{level:"country",value:"UK"},value:["card","apple_pay","crypto_voucher"],owner:"uk-payments-lead",ttl_or_review_date:"2027-06-30",rationale:'UK drops PayPal/SEPA cleanly, but attempted "crypto_voucher" expansion is blocked by EU parent restricted_intersect.',hits_30d:120},{id:"rule-id-fraud-downgrade-attempt",key:"commerce.fraud.verification_floor",author_domain:"commerce",scope:{level:"country",value:"ID"},facets:{campaign_stage:"flash_sale"},value:1,owner:"id-growth-ops",ttl_or_review_date:"2027-01-15",rationale:"Flash sale experiment tried lowering 3DS verification floor to 1.",hits_30d:85}]};case"silent_200":return{id:"silent_200",title:"Silent 200-OK Business Failure (Missing Price Field)",description:'A Web presentation override drops "price" and "currency" from product cards without a protocol fallback. Services still return HTTP 200 OK while prices silently disappear across US/UK/JP/ID/SG Web.',rules:[...t.filter(a=>a.id!=="rule-web-product-card"),{id:"rule-web-card-broken-no-price",key:"presentation.product_card.fields",author_domain:"commerce",scope:{level:"channel",value:"web"},value:["title","rating","seller_badge"],owner:"web-merchandiser",ttl_or_review_date:"2027-06-30",rationale:"Minimalist web card experiment accidentally dropped mandatory price and currency.",hits_30d:45}]};case"shadow_tx":return{id:"shadow_tx",title:"Shadow-Transaction Engine Injection (Explanation Cost > 20)",description:"Injects a multi-domain conditional pricing formula inside Presentation config, spiking Explanation Cost and triggering Boundary Linter rejection.",rules:[...t,{id:"rule-shadow-tx-promo-formula",key:"presentation.product_card.fields",author_domain:"commerce",scope:{level:"country",value:"US"},facets:{industry:"retail",user_state:"vip",campaign_stage:"flash_sale"},value:["title","price * (1 - vip_discount) + tax_override","currency"],owner:"us-promo-script",ttl_or_review_date:"2027-01-31",condition_depth:4,cross_domain_refs:["growth","search"],coupled_fields:["vip_tier","coupon_balance","tax_zone","cart_subtotal"],external_state_deps:["orders_db","entitlement_ledger"],raw_attribute_reads:["req.headers.x_geo_ip"],rationale:"Attempted inline VIP flash-sale price calculation inside presentation config.",hits_30d:12}]};case"cross_domain":return{id:"cross_domain",title:"Cross-Domain Unauthorized Write & Weakened Floor",description:"Growth domain attempts to overwrite Commerce settlement currency in JP and bypass global fraud verification floor; Domain ACL + Linter block both.",rules:[...t,{id:"rule-growth-steals-commerce-currency",key:"commerce.checkout.currency",author_domain:"growth",scope:{level:"country",value:"JP"},facets:{campaign_stage:"holiday"},value:"USD",owner:"growth-campaign-bot",ttl_or_review_date:"2027-01-10",rationale:"Growth holiday campaign tried overriding Commerce JPY settlement currency.",hits_30d:10},{id:"rule-growth-weakens-fraud-floor",key:"commerce.fraud.verification_floor",author_domain:"growth",scope:{level:"country",value:"US"},value:0,owner:"growth-campaign-bot",ttl_or_review_date:"2027-01-10",rationale:"Growth attempted disabling 3DS floor to boost checkout funnel.",hits_30d:10}]}}}var P=xe(),G=D("baseline");function se(e){let t=new Z(P,{release_id:"REL-0000",title:G.title,rules:G.rules}),a,s;if(e==="uk_bnpl_rollout"){let i=D("uk_bnpl_rollout");a=i.rules,s=i.title}else if(e==="silent_200"){let i=D("silent_200");a=i.rules,s=i.title}else s="JP Product Card Date Format Copy Tweak (Low Risk)",a=[...G.rules.filter(i=>i.id!=="rule-jp-date-format"),{id:"rule-jp-date-format-v2",key:"presentation.locale.date_format",author_domain:"content",scope:{level:"country",value:"JP"},value:"YYYY/MM/DD",owner:"jp-l10n-lead",ttl_or_review_date:"2027-12-31",rationale:"Compact slash date format on JP storefront.",hits_30d:1400}];let o=t.createDraft(s,a,{id:"engineer.li",type:"human",role:"domain_owner",domain:"commerce"});return{govEngine:t,activeReleaseId:o.release_id}}function Re(){let t=new URLSearchParams(window.location.search).get("tab");return t==="explorer"||t==="diff"||t==="linter"||t==="release"?t:"explorer"}var Se=se("uk_bnpl_rollout"),Ue=D("uk_payment_narrowing"),Ke=D("shadow_tx"),r={tab:Re(),theme:"light",scenario:"baseline",country:"UK",channel:"web",industry:"retail",user_state:"anonymous",domainFilter:"all",selectedKey:"commerce.payment.allowed_methods",contractTab:"provenance",diffPreset:"uk_payment_narrowing",customDiffRules:Ue.rules,selectedMatrixCellIdx:null,editorKey:"presentation.product_card.fields",editorDomain:"commerce",editorScopeLevel:"channel",editorScopeValue:"web",editorValueText:'["title", "rating", "seller_badge"]',editorError:null,linterScenario:"shadow_tx",linterRules:Ke.rules,customLinterNotice:null,releasePreset:"uk_bnpl_rollout",govEngine:Se.govEngine,activeReleaseId:Se.activeReleaseId,governanceNotice:null,ofrepViewCountry:"UK"};function d(e){return String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}function U(e){return Array.isArray(e)?`[${e.join(", ")}]`:typeof e=="string"?`"${e}"`:String(e)}function Ve(e){r.tab=e;let t=new URL(window.location.href);t.searchParams.set("tab",e),window.history.replaceState({},"",t.toString()),E()}function Ge(e){switch(e){case"capability":return"1. Capability";case"business_policy":return"2. Business Policy";case"presentation":return"3. Presentation";case"orchestration":return"4. Orchestration"}}function Fe(){return`
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-title-row">
+        <span class="brand-logo">DCE</span>
+        <div>
+          <h1>domain-config-engine</h1>
+          <p class="subtitle">4-Layer Business-Domain Config \xB7 Inheritance Provenance \xB7 Shadow-Tx Linter \xB7 10-State Governance (Seed = ${ke})</p>
+        </div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="btn btn-ghost" href="https://github.com/Liyuk/domain-config-engine" target="_blank" rel="noopener">GitHub Repo</a>
+      <button class="btn btn-ghost" data-action="toggle-theme">${r.theme==="light"?"Dark Mode":"Light Mode"}</button>
+      <button class="btn btn-ghost" data-action="reset-all">Reset Demo</button>
+    </div>
+  </header>
+  <nav class="tabs" role="tablist" aria-label="Explorer sections">
+    <button class="tab-btn ${r.tab==="explorer"?"active":""}" data-tab="explorer" role="tab" aria-selected="${r.tab==="explorer"}">1. 4-Layer Provenance Explorer</button>
+    <button class="tab-btn ${r.tab==="diff"?"active":""}" data-tab="diff" role="tab" aria-selected="${r.tab==="diff"}">2. Blast-Radius Matrix Diff</button>
+    <button class="tab-btn ${r.tab==="linter"?"active":""}" data-tab="linter" role="tab" aria-selected="${r.tab==="linter"}">3. Shadow-Tx Boundary Linter</button>
+    <button class="tab-btn ${r.tab==="release"?"active":""}" data-tab="release" role="tab" aria-selected="${r.tab==="release"}">4. 10-State Release &amp; OFREP</button>
+  </nav>`}function qe(){let e=D(r.scenario),t=M(P,e.rules,{country:r.country,channel:r.channel,industry:r.industry,user_state:r.user_state,campaign_stage:r.scenario==="uk_payment_narrowing"?"flash_sale":"baseline"}),a=F(P,e.rules),s=t.cells.filter(l=>r.domainFilter==="all"||l.owning_domain===r.domainFilter),o=t.by_key[r.selectedKey]??s[0]??t.cells[0],i=_e(t,o.owning_domain),c=ie(P,e.rules,o.key,t.runtime_context),u=ee.map(l=>{let g=s.filter(m=>m.layer===l);return g.length===0?"":`
+      <div class="layer-group">
+        <div class="layer-group-header">
+          <span class="layer-pill layer-${l}">${d(Ge(l))}</span>
+          <span class="muted">${g.length} key(s)</span>
+        </div>
+        <div class="table-wrap">
+          <table class="config-table">
+            <thead>
+              <tr>
+                <th>Schema Key</th>
+                <th>Domain</th>
+                <th>Strategy</th>
+                <th>Blast</th>
+                <th>Resolved Value</th>
+                <th>Winning Scope</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${g.map(m=>{let x=m.key===o.key,w=m.sourceProvenance.blocked_additions.length>0||!!m.sourceProvenance.lock_reason;return`
+                    <tr class="clickable-row ${x?"selected":""}" data-select-key="${d(m.key)}">
+                      <td class="mono key-cell">
+                        <div>${d(m.key)}</div>
+                        ${w?'<span class="mini-flag">Guardrail Triggered</span>':""}
+                      </td>
+                      <td><span class="badge domain-${m.owning_domain}">${d(m.owning_domain)}</span></td>
+                      <td><span class="badge strategy-${m.merge_strategy}">${d(m.merge_strategy)}</span></td>
+                      <td><span class="badge risk-${m.risk_tier}">${d(m.blast_radius)}</span></td>
+                      <td class="mono val-cell">${d(U(m.value))}</td>
+                      <td class="mono scope-cell">${d(m.sourceProvenance.winning_scope_label)}</td>
+                    </tr>`}).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>`}).join("");return`
+  <section class="panel controls-panel">
+    <div class="control-row">
+      <div class="control-group">
+        <label>Market</label>
+        <div class="pill-group">
+          ${H.map(l=>`<button class="pill-btn ${r.country===l?"active":""}" data-country="${l}">${l}</button>`).join("")}
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Channel</label>
+        <div class="pill-group">
+          ${oe.map(l=>`<button class="pill-btn ${r.channel===l?"active":""}" data-channel="${l}">${l.toUpperCase()}</button>`).join("")}
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Industry</label>
+        <select data-select="industry">
+          ${le.map(l=>`<option value="${l}" ${r.industry===l?"selected":""}>${l}</option>`).join("")}
+        </select>
+      </div>
+      <div class="control-group">
+        <label>User State</label>
+        <select data-select="user_state">
+          ${ce.map(l=>`<option value="${l}" ${r.user_state===l?"selected":""}>${l}</option>`).join("")}
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Domain</label>
+        <select data-select="domainFilter">
+          <option value="all" ${r.domainFilter==="all"?"selected":""}>All 5 Domains</option>
+          <option value="commerce" ${r.domainFilter==="commerce"?"selected":""}>Commerce</option>
+          <option value="search" ${r.domainFilter==="search"?"selected":""}>Search</option>
+          <option value="growth" ${r.domainFilter==="growth"?"selected":""}>Growth</option>
+          <option value="operations" ${r.domainFilter==="operations"?"selected":""}>Operations</option>
+          <option value="content" ${r.domainFilter==="content"?"selected":""}>Content</option>
+        </select>
+      </div>
+      <div class="control-group grow">
+        <label>Scenario</label>
+        <select data-select="scenario">
+          <option value="baseline" ${r.scenario==="baseline"?"selected":""}>Governed Baseline (Clean)</option>
+          <option value="uk_payment_narrowing" ${r.scenario==="uk_payment_narrowing"?"selected":""}>Merge Guardrails: Intersect + Floor Clamp</option>
+          <option value="uk_bnpl_rollout" ${r.scenario==="uk_bnpl_rollout"?"selected":""}>UK BNPL Rollout + Core Promotion</option>
+          <option value="silent_200" ${r.scenario==="silent_200"?"selected":""}>Fault: Silent 200-OK Price Drop</option>
+          <option value="shadow_tx" ${r.scenario==="shadow_tx"?"selected":""}>Fault: Shadow-Transaction Formula</option>
+          <option value="cross_domain" ${r.scenario==="cross_domain"?"selected":""}>Fault: Cross-Domain Growth Override</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">RuntimeContext (Single-Pass)</div>
+      <div class="kpi-value mono">${d(t.runtime_context.region.toUpperCase())}/${d(t.runtime_context.country)} \xB7 ${d(t.runtime_context.channel)}</div>
+      <div class="kpi-sub mono">sha256: ${d(t.runtime_context.context_hash.slice(0,16))}</div>
+    </div>
+    <div class="kpi-card ${a.passed?"kpi-pass":"kpi-fail"}">
+      <div class="kpi-label">Static Boundary Linter</div>
+      <div class="kpi-value">${a.passed?"PASS":"FAIL"} (${a.error_count} err / ${a.warning_count} warn)</div>
+      <div class="kpi-sub">4-layer isolation &amp; ACL check</div>
+    </div>
+    <div class="kpi-card ${a.scorecard.max_explanation_cost>20?"kpi-fail":"kpi-pass"}">
+      <div class="kpi-label">Max Explanation Cost</div>
+      <div class="kpi-value">${a.scorecard.max_explanation_cost} / 20</div>
+      <div class="kpi-sub">${a.scorecard.max_explanation_cost>20?"Shadow logic rejected":"Declarative config budget ok"}</div>
+    </div>
+    <div class="kpi-card ${a.scorecard.silent_200_risks>0?"kpi-fail":"kpi-pass"}">
+      <div class="kpi-label">Silent 200-OK Risks</div>
+      <div class="kpi-value">${a.scorecard.silent_200_risks} cell(s)</div>
+      <div class="kpi-sub">${a.scorecard.silent_200_risks>0?"Missing price/contract fallback":"All protocol contracts intact"}</div>
+    </div>
+    <div class="kpi-card kpi-info">
+      <div class="kpi-label">Shared-Core Ready (&ge;3 Markets)</div>
+      <div class="kpi-value">${a.scorecard.shared_core_promotion_ready} key(s)</div>
+      <div class="kpi-sub">${a.scorecard.regional_override_count} active regional overrides</div>
+    </div>
+  </section>
+
+  <div class="split-layout">
+    <div class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>4-Layer Isolated Configuration Snapshot</h2>
+          <p class="muted">Click any schema key to inspect its single-pass inheritance waterfall and provenance without brittle node IDs.</p>
+        </div>
+      </div>
+      ${u}
+    </div>
+
+    <aside class="panel inspector-panel">
+      <div class="panel-header">
+        <div>
+          <span class="badge layer-${o.layer}">${d(o.layer)}</span>
+          <h2 class="mono inspector-title">${d(o.key)}</h2>
+          <p class="muted">Owner: <strong>${d(o.effective_owner)}</strong> \xB7 Domain: <strong>${d(o.owning_domain)}</strong> \xB7 TTL: <span class="mono">${d(o.ttl_or_review_date)}</span></p>
+        </div>
+      </div>
+
+      <div class="resolved-hero">
+        <div class="resolved-label">Effective Resolved Value (${d(o.merge_strategy)})</div>
+        <div class="resolved-value mono">${d(U(o.value))}</div>
+        <div class="resolved-meta">
+          <span>Winning Scope: <strong class="mono">${d(o.sourceProvenance.winning_scope_label)}</strong></span>
+          <span>Blast Radius: <strong class="badge risk-${o.risk_tier}">${d(o.blast_radius)} (${d(o.risk_tier)})</strong></span>
+        </div>
+      </div>
+
+      ${o.sourceProvenance.blocked_additions.length>0?`<div class="alert alert-warn">
+              <strong>restricted_intersect Blocked Expansion:</strong> Child market attempted to introduce [${d(o.sourceProvenance.blocked_additions.join(", "))}] missing from parent allowlist.
+            </div>`:""}
+      ${o.sourceProvenance.lock_reason?`<div class="alert alert-info">
+              <strong>locked_floor Enforcement:</strong> ${d(o.sourceProvenance.lock_reason)}
+            </div>`:""}
+
+      <div class="subtabs">
+        <button class="subtab-btn ${r.contractTab==="provenance"?"active":""}" data-contract-tab="provenance">Provenance Waterfall</button>
+        <button class="subtab-btn ${r.contractTab==="contract"?"active":""}" data-contract-tab="contract">Product Contract DTO</button>
+        <button class="subtab-btn ${r.contractTab==="ofrep"?"active":""}" data-contract-tab="ofrep">OFREP v1 Flag</button>
+      </div>
+
+      ${r.contractTab==="provenance"?`
+            <div class="waterfall">
+              ${o.sourceProvenance.merge_trace.map((l,g)=>`
+                  <div class="waterfall-step action-${l.action}">
+                    <div class="step-head">
+                      <span class="step-num">${g+1}</span>
+                      <span class="mono step-scope">${d(l.scope_label)}</span>
+                      <span class="badge action-badge-${l.action}">${d(l.action)}</span>
+                    </div>
+                    <div class="step-body">
+                      <div class="step-io"><span class="muted">Input:</span> <code>${d(U(l.input_value))}</code></div>
+                      <div class="step-io"><span class="muted">Result:</span> <code>${d(U(l.resulting_value))}</code></div>
+                      <div class="step-note">${d(l.note)}</div>
+                    </div>
+                  </div>`).join("")}
+            </div>
+            ${o.sourceProvenance.shadowed_values.length>0?`<div class="shadowed-box">
+                    <h4>Shadowed / Narrowed Ancestor Values</h4>
+                    <ul>
+                      ${o.sourceProvenance.shadowed_values.map(l=>`<li><span class="mono">${d(l.scope_label)}</span> = <code>${d(U(l.value))}</code> \u2014 ${d(l.reason)}</li>`).join("")}
+                    </ul>
+                  </div>`:""}`:r.contractTab==="contract"?`<div class="code-box">
+                <p class="muted">Read-only domain consumer contract (internal rule IDs stripped; product code depends only on typed values + <code>context_hash</code>):</p>
+                <pre>${d(JSON.stringify(i,null,2))}</pre>
+              </div>`:`<div class="code-box">
+                <p class="muted">OpenFeature Remote Evaluation Protocol (OFREP v1) output for this cell:</p>
+                <pre>${d(JSON.stringify(c,null,2))}</pre>
+              </div>`}
+    </aside>
+  </div>`}function He(){let e=J(P,G.rules,r.customDiffRules),t=F(P,r.customDiffRules),a=H,s=[{industry:"retail",channel:"app",label:"Retail \xB7 App"},{industry:"retail",channel:"web",label:"Retail \xB7 Web"},{industry:"digital_goods",channel:"app",label:"Digital \xB7 App"},{industry:"digital_goods",channel:"web",label:"Digital \xB7 Web"},{industry:"b2b",channel:"app",label:"B2B \xB7 App"},{industry:"b2b",channel:"web",label:"B2B \xB7 Web"}],o=r.selectedMatrixCellIdx!==null?e.cells[r.selectedMatrixCellIdx]??null:e.cells.find(i=>i.changed)??null;return`
+  <section class="panel controls-panel">
+    <div class="preset-bar">
+      <span class="preset-label">Presets:</span>
+      <button class="pill-btn ${r.diffPreset==="uk_payment_narrowing"?"active":""}" data-diff-preset="uk_payment_narrowing">UK Narrowing + Floor Clamp</button>
+      <button class="pill-btn ${r.diffPreset==="silent_200"?"active":""}" data-diff-preset="silent_200">Silent 200-OK Price Drop</button>
+      <button class="pill-btn ${r.diffPreset==="uk_bnpl_rollout"?"active":""}" data-diff-preset="uk_bnpl_rollout">UK BNPL + Core Promotion</button>
+      <button class="pill-btn ${r.diffPreset==="cross_domain"?"active":""}" data-diff-preset="cross_domain">Cross-Domain Growth Write</button>
+      <button class="pill-btn ${r.diffPreset==="promoted"?"active":""}" data-diff-preset="promoted">Apply 3-Market Shared-Core Promotion</button>
+    </div>
+
+    <div class="editor-grid">
+      <div class="control-group">
+        <label>Target Key</label>
+        <select data-editor="editorKey">
+          ${P.all().map(i=>`<option value="${d(i.key)}" ${r.editorKey===i.key?"selected":""}>${d(i.key)} (${i.merge_strategy})</option>`).join("")}
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Author Domain (ACL)</label>
+        <select data-editor="editorDomain">
+          <option value="commerce" ${r.editorDomain==="commerce"?"selected":""}>commerce</option>
+          <option value="search" ${r.editorDomain==="search"?"selected":""}>search</option>
+          <option value="growth" ${r.editorDomain==="growth"?"selected":""}>growth</option>
+          <option value="operations" ${r.editorDomain==="operations"?"selected":""}>operations</option>
+          <option value="content" ${r.editorDomain==="content"?"selected":""}>content</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Scope</label>
+        <div class="inline-pair">
+          <select data-editor="editorScopeLevel">
+            <option value="global" ${r.editorScopeLevel==="global"?"selected":""}>global</option>
+            <option value="region" ${r.editorScopeLevel==="region"?"selected":""}>region</option>
+            <option value="country" ${r.editorScopeLevel==="country"?"selected":""}>country</option>
+            <option value="channel" ${r.editorScopeLevel==="channel"?"selected":""}>channel</option>
+          </select>
+          <input type="text" data-editor-input="editorScopeValue" value="${d(r.editorScopeValue)}" placeholder="US / eu / web">
+        </div>
+      </div>
+      <div class="control-group grow">
+        <label>Proposed JSON Value</label>
+        <input type="text" class="mono" data-editor-input="editorValueText" value="${d(r.editorValueText)}">
+      </div>
+      <div class="control-group align-end">
+        <button class="btn btn-primary" data-action="apply-live-edit">Simulate Blast Radius</button>
+      </div>
+    </div>
+    ${r.editorError?`<div class="alert alert-fail">${d(r.editorError)}</div>`:""}
+  </section>
+
+  <section class="kpi-grid">
+    <div class="kpi-card ${e.changed_cells>0?"kpi-info":""}">
+      <div class="kpi-label">Matrix Cells Impacted</div>
+      <div class="kpi-value">${e.changed_cells} / ${e.total_cells}</div>
+      <div class="kpi-sub">5 Markets \xD7 3 Industries \xD7 2 Channels</div>
+    </div>
+    <div class="kpi-card ${e.critical_cells_touched>0?"kpi-warn":"kpi-pass"}">
+      <div class="kpi-label">Critical (Money/Safety/Privacy)</div>
+      <div class="kpi-value">${e.critical_cells_touched} cells</div>
+      <div class="kpi-sub">High-tier cells: ${e.high_cells_touched}</div>
+    </div>
+    <div class="kpi-card ${e.silent_200_count>0?"kpi-fail":"kpi-pass"}">
+      <div class="kpi-label">Silent 200-OK Breaks</div>
+      <div class="kpi-value">${e.silent_200_count} cells</div>
+      <div class="kpi-sub">${e.silent_200_count>0?"Blocked before Canary":"Zero protocol breaks"}</div>
+    </div>
+    <div class="kpi-card ${t.passed?"kpi-pass":"kpi-fail"}">
+      <div class="kpi-label">Linter &amp; ACL Gate</div>
+      <div class="kpi-value">${t.passed?"APPROVED FOR REVIEW":`BLOCKED (${t.error_count} err)`}</div>
+      <div class="kpi-sub">Affected markets: ${d(e.affected_markets.join(", ")||"none")}</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Blast-Radius Matrix (Market \xD7 Industry \xD7 Channel)</h2>
+        <p class="muted">Click any cell to inspect exact Before vs. After config values, blocked expansions, and Silent 200-OK contract diagnostics.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th>Market</th>
+            ${s.map(i=>`<th>${d(i.label)}</th>`).join("")}
+          </tr>
+        </thead>
+        <tbody>
+          ${a.map(i=>`
+              <tr>
+                <td class="mono country-col">${i}</td>
+                ${s.map(c=>{let u=e.cells.findIndex(v=>v.context.country===i&&v.context.industry===c.industry&&v.context.channel===c.channel),l=e.cells[u],g=o?.context.context_hash===l.context.context_hash,m=l.silent_200_errors.length>0?"cell-broken":l.changed?`cell-changed-${l.highest_risk_tier}`:"cell-unchanged",x=l.silent_200_errors.length>0?"SILENT 200-OK":l.changed?`${l.key_diffs.length} diff (${l.highest_risk_tier})`:"Unchanged",w=l.key_diffs[0]?.blocked_additions.length?"Blocked Exp":l.key_diffs[0]?.lock_reason?"Floor Clamped":"";return`
+                      <td>
+                        <button class="matrix-cell-btn ${m} ${g?"selected":""}" data-matrix-idx="${u}">
+                          <span class="cell-status">${d(x)}</span>
+                          ${w?`<span class="cell-subbadge">${d(w)}</span>`:""}
+                          ${l.key_diffs.length>0?`<span class="cell-key mono">${d(l.key_diffs[0].key.split(".").slice(-2).join("."))}</span>`:""}
+                        </button>
+                      </td>`}).join("")}
+              </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  ${o?`<section class="panel">
+          <div class="panel-header">
+            <h2>Cell Diff Detail: ${d(o.context.country)} / ${d(o.context.industry)} / ${d(o.context.channel)}</h2>
+          </div>
+          ${o.silent_200_errors.length>0?`<div class="alert alert-fail">${o.silent_200_errors.map(d).join("<br>")}</div>`:""}
+          ${o.key_diffs.length===0?'<p class="muted">No key values changed for this context cell.</p>':`<div class="table-wrap"><table class="config-table">
+                  <thead>
+                    <tr>
+                      <th>Key</th>
+                      <th>Risk</th>
+                      <th>Before (Baseline)</th>
+                      <th>After (Proposed)</th>
+                      <th>Guardrail Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${o.key_diffs.map(i=>`
+                        <tr>
+                          <td class="mono">${d(i.key)}</td>
+                          <td><span class="badge risk-${i.risk_tier}">${d(i.blast_radius)}</span></td>
+                          <td class="mono val-before">${d(U(i.before))}<br><span class="muted">${d(i.winning_scope_before)}</span></td>
+                          <td class="mono val-after">${d(U(i.after))}<br><span class="muted">${d(i.winning_scope_after)}</span></td>
+                          <td>
+                            ${i.blocked_additions.length>0?`<div class="badge risk-critical">Blocked expansion: ${d(i.blocked_additions.join(", "))}</div>`:""}
+                            ${i.lock_reason?`<div class="badge strategy-locked_floor">${d(i.lock_reason)}</div>`:""}
+                            ${i.blocked_additions.length===0&&!i.lock_reason?'<span class="muted">Clean diff</span>':""}
+                          </td>
+                        </tr>`).join("")}
+                  </tbody>
+                </table></div>`}
+        </section>`:""}`}function Je(){let e=F(P,r.linterRules),t=[...e.explanation_costs].sort((a,s)=>s.total_score-a.total_score).slice(0,8);return`
+  <section class="panel controls-panel">
+    <div class="preset-bar">
+      <span class="preset-label">Test Rule Sets:</span>
+      <button class="pill-btn ${r.linterScenario==="shadow_tx"?"active":""}" data-linter-preset="shadow_tx">Inject Shadow-Transaction (Cost=48)</button>
+      <button class="pill-btn ${r.linterScenario==="silent_200"?"active":""}" data-linter-preset="silent_200">Inject Silent 200-OK Price Drop</button>
+      <button class="pill-btn ${r.linterScenario==="cross_domain"?"active":""}" data-linter-preset="cross_domain">Inject Cross-Domain + Floor Attack</button>
+      <button class="pill-btn ${r.linterScenario==="uk_payment_narrowing"?"active":""}" data-linter-preset="uk_payment_narrowing">Floor Downgrade Attempt</button>
+      <button class="pill-btn ${r.linterScenario==="baseline"?"active":""}" data-linter-preset="baseline">Restore Healthy Baseline</button>
+    </div>
+    ${r.customLinterNotice?`<div class="alert alert-pass">${d(r.customLinterNotice)}</div>`:""}
+  </section>
+
+  <section class="kpi-grid">
+    <div class="kpi-card ${e.passed?"kpi-pass":"kpi-fail"}">
+      <div class="kpi-label">Boundary Gate Status</div>
+      <div class="kpi-value">${e.passed?"PASSED":"REJECTED"}</div>
+      <div class="kpi-sub">${e.error_count} error(s), ${e.warning_count} warning(s)</div>
+    </div>
+    <div class="kpi-card ${e.scorecard.max_explanation_cost>20?"kpi-fail":"kpi-pass"}">
+      <div class="kpi-label">Peak Explanation Cost</div>
+      <div class="kpi-value">${e.scorecard.max_explanation_cost} / 20</div>
+      <div class="kpi-sub">${e.scorecard.max_explanation_cost>20?"Move to Plugin / Domain Service":"Within declarative budget"}</div>
+    </div>
+    <div class="kpi-card ${e.scorecard.cross_domain_violations>0?"kpi-fail":"kpi-pass"}">
+      <div class="kpi-label">Domain ACL Violations</div>
+      <div class="kpi-value">${e.scorecard.cross_domain_violations}</div>
+      <div class="kpi-sub">Cross-domain direct writes</div>
+    </div>
+    <div class="kpi-card kpi-info">
+      <div class="kpi-label">Shared-Core Promotion Queue</div>
+      <div class="kpi-value">${e.promotion_candidates.length} ready</div>
+      <div class="kpi-sub">Regional overrides: ${e.scorecard.regional_override_count}</div>
+    </div>
+  </section>
+
+  <div class="split-layout">
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Static Boundary Diagnostics &amp; Triage</h2>
+          <p class="muted">Detects shadow transaction math, Silent 200-OK contract drops, cross-domain ACL breaches, missing TTL/owners, and raw attribute leaks.</p>
+        </div>
+      </div>
+      <div class="diag-list">
+        ${e.diagnostics.map(a=>`
+            <div class="diag-card sev-${a.severity}">
+              <div class="diag-head">
+                <span class="badge sev-badge-${a.severity}">${a.severity.toUpperCase()}</span>
+                <strong class="mono">${d(a.code)}</strong>
+                <span class="mono muted">${d(a.key)}</span>
+                ${a.triage_target?`<span class="badge triage-badge">Triage &rarr; ${d(a.triage_target)}</span>`:""}
+              </div>
+              <p class="diag-msg">${d(a.message)}</p>
+              <p class="diag-fix"><strong>Remediation:</strong> ${d(a.remediation)}</p>
+            </div>`).join("")}
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Explanation Cost Scorer (Threshold = 20)</h2>
+          <p class="muted">Measures condition depth, cross-domain coupling, and expression complexity per rule.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="config-table">
+          <thead>
+            <tr>
+              <th>Rule ID</th>
+              <th>Depth</th>
+              <th>X-Dom</th>
+              <th>Expr</th>
+              <th>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${t.map(a=>`
+                <tr>
+                  <td class="mono">${d(a.rule_id)}</td>
+                  <td class="mono">${a.condition_depth_score}</td>
+                  <td class="mono">${a.cross_domain_score}</td>
+                  <td class="mono">${a.expr_mutation_score}</td>
+                  <td><span class="badge cost-${a.status}">${a.total_score} / ${a.threshold}</span></td>
+                </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="panel-header spaced-top">
+        <div>
+          <h3>Shared-Core Promotion Detector (&ge; 3 Markets)</h3>
+          <p class="muted">Identical regional overrides stabilized across &ge; 3 markets promote cleanly into global core.</p>
+        </div>
+      </div>
+      ${e.promotion_candidates.length===0?'<p class="muted">All stabilized multi-market rules are already promoted to global core.</p>':e.promotion_candidates.map(a=>`
+                <div class="promo-card">
+                  <div class="mono"><strong>${d(a.key)}</strong> = <code>${d(U(a.value))}</code></div>
+                  <div class="muted">Markets (${a.matching_markets.length}): ${d(a.matching_markets.join(", "))}</div>
+                  <button class="btn btn-primary btn-sm" data-promote-key="${d(a.key)}">Promote to Global Core</button>
+                </div>`).join("")}
+    </aside>
+  </div>`}function Ye(){let e=r.govEngine.getRelease(r.activeReleaseId),t=r.govEngine.getActiveSnapshot(),a=we(P,t?.rules??G.rules,{country:r.ofrepViewCountry,channel:"web",industry:"retail"}),s=X[e.state];return`
+  <section class="panel controls-panel">
+    <div class="preset-bar">
+      <span class="preset-label">Proposal Scenario:</span>
+      <button class="pill-btn ${r.releasePreset==="uk_bnpl_rollout"?"active":""}" data-release-preset="uk_bnpl_rollout">UK BNPL Launch (Critical \xB7 2-Person)</button>
+      <button class="pill-btn ${r.releasePreset==="jp_date_low"?"active":""}" data-release-preset="jp_date_low">JP Date Format Copy (Low Risk \xB7 1-Person)</button>
+      <button class="pill-btn ${r.releasePreset==="silent_200"?"active":""}" data-release-preset="silent_200">Silent 200-OK Card (Auto-Rejected)</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Unpaywalled 10-State Release State Machine</h2>
+        <p class="muted">Release <strong>${d(e.release_id)}</strong> \u2014 ${d(e.title)} \xB7 Risk: <span class="badge risk-${e.risk_tier}">${d(e.risk_tier)}</span> \xB7 Two-Person Required: <strong>${e.requires_two_person_approval?"YES":"NO"}</strong></p>
+      </div>
+    </div>
+
+    <div class="state-pipeline">
+      ${be.map(o=>`<div class="state-node ${e.state===o?o==="Rejected"||o==="RolledBack"?"current-warn":"current":""}">${d(o)}</div>`).join("")}
+    </div>
+
+    ${r.governanceNotice?`<div class="alert alert-${r.governanceNotice.kind}">${d(r.governanceNotice.text)}</div>`:""}
+
+    <div class="action-bar">
+      <button class="btn btn-primary" data-gov="validate" ${s.includes("Validating")?"":"disabled"}>1. Submit &rarr; Validating</button>
+      <button class="btn btn-ghost" data-gov="agent-approve" ${e.state!=="PendingReview"?"disabled":""}>Test Agent Approval (Must Block)</button>
+      <button class="btn btn-primary" data-gov="approve-domain" ${e.state!=="PendingReview"||e.approvals.domain_owner?"disabled":""}>2a. Domain Owner Sign-Off</button>
+      <button class="btn btn-primary" data-gov="approve-region" ${e.state!=="PendingReview"||!e.requires_two_person_approval||e.approvals.regional_lead?"disabled":""}>2b. Regional Lead Sign-Off</button>
+      <button class="btn btn-primary" data-gov="rollout" ${s.includes("Canary")?"":"disabled"}>3. Rollout Canary (10%)</button>
+      <button class="btn btn-pass" data-gov="canary-pass" ${e.state!=="Canary"?"disabled":""}>4a. Canary Pass &rarr; Active</button>
+      <button class="btn btn-danger" data-gov="canary-fail" ${e.state!=="Canary"?"disabled":""}>4b. Inject Silent-200 Drop &rarr; Auto Rollback</button>
+      <button class="btn btn-danger" data-gov="rollback" ${s.includes("RolledBack")?"":"disabled"}>Instant Snapshot Rollback</button>
+      <button class="btn btn-ghost" data-gov="revise" ${s.includes("Draft")?"":"disabled"}>Revise &rarr; Draft</button>
+    </div>
+
+    <div class="approval-badges">
+      <span>Domain Owner Approval: <strong>${d(e.approvals.domain_owner?.actor_id??"Pending")}</strong></span>
+      <span>Regional Lead Approval: <strong>${e.requires_two_person_approval?d(e.approvals.regional_lead?.actor_id??"Pending"):"Not required (low risk)"}</strong></span>
+      <span>Target Snapshot: <code class="mono">${d(e.snapshot_hash.slice(0,12))}</code></span>
+      <span>Active Production Snapshot: <code class="mono">${d(t?.snapshot_hash.slice(0,12)??"none")}</code></span>
+      ${e.rollback_mttr_ms?`<span class="badge risk-high">Rollback MTTR: ${e.rollback_mttr_ms}ms</span>`:""}
+    </div>
+  </section>
+
+  <div class="split-layout">
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Immutable Governance Audit Trail</h2>
+      </div>
+      <div class="audit-list">
+        ${e.audit_trail.map(o=>`
+            <div class="audit-item">
+              <div class="audit-head">
+                <span class="mono"><strong>${d(o.from??"START")} &rarr; ${d(o.to)}</strong></span>
+                <span class="badge">${d(o.actor_id)} (${d(o.actor_role)})</span>
+              </div>
+              <div class="audit-note">${d(o.note)}</div>
+            </div>`).join("")}
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2>Active Snapshot &rarr; OpenFeature / OFREP v1 Bridge</h2>
+          <p class="muted">Zero vendor lock-in: live active snapshot compiled to standard OFREP evaluation JSON.</p>
+        </div>
+        <select data-select="ofrepViewCountry">
+          ${H.map(o=>`<option value="${o}" ${r.ofrepViewCountry===o?"selected":""}>${o} Web</option>`).join("")}
+        </select>
+      </div>
+      <div class="code-box">
+        <pre>${d(JSON.stringify(a,null,2))}</pre>
+      </div>
+    </section>
+  </div>`}function E(){document.documentElement.setAttribute("data-theme",r.theme);let e=document.getElementById("app");if(!e)return;let t="";switch(r.tab){case"explorer":t=qe();break;case"diff":t=He();break;case"linter":t=Je();break;case"release":t=Ye();break}e.innerHTML=`<div class="shell">${Fe()}<main>${t}</main></div>`,We()}function We(){document.querySelectorAll("[data-tab]").forEach(e=>{e.addEventListener("click",()=>{Ve(e.dataset.tab)})}),document.querySelectorAll("[data-country]").forEach(e=>{e.addEventListener("click",()=>{r.country=e.dataset.country,E()})}),document.querySelectorAll("[data-channel]").forEach(e=>{e.addEventListener("click",()=>{r.channel=e.dataset.channel,E()})}),document.querySelectorAll("[data-select]").forEach(e=>{e.addEventListener("change",()=>{let t=e.dataset.select;t==="industry"&&(r.industry=e.value),t==="user_state"&&(r.user_state=e.value),t==="domainFilter"&&(r.domainFilter=e.value),t==="scenario"&&(r.scenario=e.value),t==="ofrepViewCountry"&&(r.ofrepViewCountry=e.value),E()})}),document.querySelectorAll("[data-select-key]").forEach(e=>{e.addEventListener("click",()=>{r.selectedKey=e.dataset.selectKey,E()})}),document.querySelectorAll("[data-contract-tab]").forEach(e=>{e.addEventListener("click",()=>{r.contractTab=e.dataset.contractTab,E()})}),document.querySelectorAll("[data-diff-preset]").forEach(e=>{e.addEventListener("click",()=>{let t=e.dataset.diffPreset;if(r.diffPreset=t,r.editorError=null,r.selectedMatrixCellIdx=null,t==="promoted"){let a=ne(P,G.rules,"commerce.refund.auto_approve_window_hours");r.customDiffRules=a.updatedRules}else t!=="custom"&&(r.customDiffRules=D(t).rules);E()})}),document.querySelectorAll("[data-editor]").forEach(e=>{e.addEventListener("change",()=>{let t=e.dataset.editor;t==="editorKey"&&(r.editorKey=e.value),t==="editorDomain"&&(r.editorDomain=e.value),t==="editorScopeLevel"&&(r.editorScopeLevel=e.value)})}),document.querySelectorAll("[data-editor-input]").forEach(e=>{e.addEventListener("input",()=>{let t=e.dataset.editorInput;t==="editorScopeValue"&&(r.editorScopeValue=e.value),t==="editorValueText"&&(r.editorValueText=e.value)})}),document.querySelectorAll("[data-matrix-idx]").forEach(e=>{e.addEventListener("click",()=>{r.selectedMatrixCellIdx=Number(e.dataset.matrixIdx),E()})}),document.querySelectorAll("[data-linter-preset]").forEach(e=>{e.addEventListener("click",()=>{let t=e.dataset.linterPreset;r.linterScenario=t,r.linterRules=D(t).rules,r.customLinterNotice=null,E()})}),document.querySelectorAll("[data-promote-key]").forEach(e=>{e.addEventListener("click",()=>{let t=e.dataset.promoteKey,a=ne(P,r.linterRules,t);a.promoted&&(r.linterRules=a.updatedRules,r.customLinterNotice=`Promoted "${t}" across [${a.promoted.matching_markets.join(", ")}] into global core \u2014 retired ${a.promoted.matching_rule_ids.length} regional override(s).`,E())})}),document.querySelectorAll("[data-release-preset]").forEach(e=>{e.addEventListener("click",()=>{let t=e.dataset.releasePreset;r.releasePreset=t;let a=se(t);r.govEngine=a.govEngine,r.activeReleaseId=a.activeReleaseId,r.governanceNotice=null,E()})}),document.querySelectorAll("[data-gov]").forEach(e=>{e.addEventListener("click",()=>{let t=e.dataset.gov;try{switch(t){case"validate":{let a=r.govEngine.submitAndValidate(r.activeReleaseId,{id:"engineer.li",type:"human",role:"domain_owner",domain:"commerce"});r.governanceNotice=a.state==="Rejected"?{kind:"error",text:`Rejected in Validating: ${a.rejection_reason}`}:{kind:"pass",text:`Passed static boundary linter -> ${a.state}`};break}case"agent-approve":{r.govEngine.approve(r.activeReleaseId,{id:"autonomous-agent-bot",type:"agent",role:"agent"});break}case"approve-domain":{let a=r.govEngine.approve(r.activeReleaseId,{id:"alice.commerce",type:"human",role:"domain_owner",domain:"commerce"});r.governanceNotice={kind:"info",text:a.state==="Scheduled"?"Low-risk single-person approval satisfied -> Scheduled.":"Domain Owner approved. Awaiting distinct Regional Lead sign-off."};break}case"approve-region":{r.govEngine.approve(r.activeReleaseId,{id:"claire.eu",type:"human",role:"regional_lead",region:"eu"}),r.governanceNotice={kind:"pass",text:"Two-person approval complete (alice.commerce + claire.eu) -> Scheduled."};break}case"rollout":{r.govEngine.rolloutCanary(r.activeReleaseId,{id:"sre.oncall",type:"human",role:"operator"},10),r.governanceNotice={kind:"info",text:"Canary live at 10% traffic; monitoring 5xx and HTTP-200 silent price drops."};break}case"canary-pass":{r.govEngine.evaluateCanary(r.activeReleaseId,{id:"sre.oncall",type:"human",role:"operator"},{http_5xx_rate:4e-4,silent_200_price_drops:0,attribution_drop_pct:.1,entitlement_mismatches:0,canary_traffic_pct:10}),r.governanceNotice={kind:"pass",text:"All Canary guardrails passed (0 silent-200 drops) -> Promoted to Active!"};break}case"canary-fail":{let a=r.govEngine.evaluateCanary(r.activeReleaseId,{id:"sre.oncall",type:"human",role:"operator"},{http_5xx_rate:3e-4,silent_200_price_drops:17,attribution_drop_pct:4.5,entitlement_mismatches:0,canary_traffic_pct:10});r.governanceNotice={kind:"error",text:`Canary Guardrail Triggered (17 HTTP-200 silent price drops despite 0.03% 5xx) -> Deterministic Rollback in ${a.rollback_mttr_ms}ms!`};break}case"rollback":{let a=r.govEngine.rollback(r.activeReleaseId,{id:"sre.oncall",type:"human",role:"operator"},"Manual incident rollback");r.governanceNotice={kind:"error",text:`Rolled back to immutable baseline snapshot in ${a.rollback_mttr_ms}ms.`};break}case"revise":{let a=D("uk_bnpl_rollout").rules;r.govEngine.revise(r.activeReleaseId,a,{id:"engineer.li",type:"human",role:"domain_owner",domain:"commerce"}),r.governanceNotice={kind:"info",text:"Reopened in Draft with clean rules."};break}}}catch(a){r.governanceNotice={kind:"error",text:a instanceof Error?a.message:String(a)}}E()})}),document.querySelectorAll("[data-action]").forEach(e=>{e.addEventListener("click",()=>{let t=e.dataset.action;if(t==="toggle-theme")r.theme=r.theme==="light"?"dark":"light",E();else if(t==="reset-all"){r.scenario="baseline",r.country="UK",r.channel="web",r.diffPreset="uk_payment_narrowing",r.customDiffRules=D("uk_payment_narrowing").rules,r.linterScenario="shadow_tx",r.linterRules=D("shadow_tx").rules,r.customLinterNotice=null;let a=se(r.releasePreset);r.govEngine=a.govEngine,r.activeReleaseId=a.activeReleaseId,r.governanceNotice=null,E()}else if(t==="apply-live-edit"){try{let a=JSON.parse(r.editorValueText);r.editorError=null,r.diffPreset="custom",r.selectedMatrixCellIdx=null;let s={id:`live-edit-${Date.now()}`,key:r.editorKey,author_domain:r.editorDomain,scope:{level:r.editorScopeLevel,value:r.editorScopeValue.trim()||"global"},value:a,owner:`${r.editorDomain}-live-editor`,ttl_or_review_date:"2027-06-30",rationale:"Live interactive blast-radius simulation rule.",hits_30d:100};r.customDiffRules=[...G.rules,s]}catch(a){r.editorError=`Invalid JSON value: ${a instanceof Error?a.message:String(a)}`}E()}})})}window.addEventListener("popstate",()=>{r.tab=Re(),E()});E();})();
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+{
+  "name": "domain-config-engine",
+  "version": "1.0.0",
+  "description": "4-layer business-domain configuration engine with multi-dimensional market inheritance provenance, static shadow-transaction boundary linter, unpaywalled 10-state release governance, and OpenFeature/OFREP export.",
+  "type": "module",
+  "bin": {
+    "dce": "./bin/dce.mjs",
+    "domain-config-engine": "./bin/dce.mjs"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "SKILL.md",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "build:demo": "node scripts/build-demo.mjs",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "prepack": "npm run build && npm run build:demo"
+  },
+  "keywords": [
+    "configuration-engine",
+    "multi-domain",
+    "market-inheritance",
+    "provenance",
+    "feature-management",
+    "openfeature",
+    "ofrep",
+    "governance",
+    "static-linter",
+    "architecture",
+    "typescript"
+  ],
+  "author": "Liyuk",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Liyuk/domain-config-engine.git"
+  },
+  "homepage": "https://liyuk.github.io/domain-config-engine/",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}
