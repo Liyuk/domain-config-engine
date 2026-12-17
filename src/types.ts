@@ -5,10 +5,14 @@ export type ConfigLayer =
   | 'orchestration';
 
 export type DomainName =
+  | 'trade'
+  | 'marketing'
+  | 'funds'
+  | 'commission'
+  | 'operations'
   | 'commerce'
   | 'search'
   | 'growth'
-  | 'operations'
   | 'content';
 
 export type MergeStrategy =
@@ -237,6 +241,7 @@ export interface HealthScorecard {
   silent_200_risks: number;
   cross_domain_violations: number;
   locked_floor_enforcements: number;
+  coupling_invariant_violations?: number;
 }
 
 export interface LintReport {
@@ -376,4 +381,98 @@ export interface OfrepBulkBundle {
   snapshot_hash: string;
   context_hash: string;
   flags: OfrepEvaluationResult[];
+}
+
+export type TaxDisplayMode = 'tax_inclusive' | 'tax_exclusive';
+export type FulfillmentStateMachine = 'online_preauth' | 'cod_delivery_confirm';
+export type SubsidySplit = 'platform_100' | 'merchant_50_50' | 'merchant_100';
+export type CommissionBaseFormula = 'net_after_promo_and_tax' | 'gross_pre_promo';
+export type PayoutTrigger = 'delivery_confirmed' | 'order_placed';
+
+export type CrossDomainInvariantCode =
+  | 'DCE_MARGIN_DOUBLE_BLEED'
+  | 'DCE_PAYOUT_BEFORE_SETTLEMENT'
+  | 'DCE_CLAWBACK_RISK_UNPROTECTED';
+
+export interface TradeQuoteContract {
+  readonly contract_type: 'TradeQuoteContract';
+  readonly context_hash: string;
+  readonly currency: string;
+  readonly tax_mode: TaxDisplayMode;
+  readonly tax_rate_bps: number;
+  readonly fulfillment_state_machine: FulfillmentStateMachine;
+  readonly refund_auto_approve_window_hours: number;
+  readonly cod_max_order_usd: number;
+  readonly bnpl_enabled: boolean;
+  readonly gross_list_cents: number;
+  readonly tax_cents: number;
+  readonly customer_tax_basis_cents: number;
+  readonly customer_list_payable_cents: number;
+  readonly product_card_fields: readonly string[];
+  readonly checkout_stages: readonly string[];
+  readonly disclosures: readonly string[];
+  readonly date_format: string;
+}
+
+export interface MarketingPromoContract {
+  readonly contract_type: 'MarketingPromoContract';
+  readonly context_hash: string;
+  readonly promo_enabled: boolean;
+  readonly discount_pct: number;
+  readonly stacking_allowed: boolean;
+  readonly funding_split: SubsidySplit;
+  readonly campaign_variant: string;
+  readonly customer_discount_cents: number;
+  readonly platform_subsidy_cents: number;
+  readonly merchant_subsidy_cents: number;
+  readonly customer_payable_cents: number;
+}
+
+export interface FundsSettlementContract {
+  readonly contract_type: 'FundsSettlementContract';
+  readonly context_hash: string;
+  readonly allowed_methods: readonly string[];
+  readonly selected_method: string;
+  readonly verification_floor: number;
+  readonly verification_locked: boolean;
+  readonly payment_fee_bps: number;
+  readonly processing_fee_cents: number;
+  readonly settlement_hold_days: number;
+  readonly tax_remittance_cents: number;
+  readonly net_settled_cash_cents: number;
+}
+
+export interface CommissionPayoutContract {
+  readonly contract_type: 'CommissionPayoutContract';
+  readonly context_hash: string;
+  readonly affiliate_enabled: boolean;
+  readonly base_formula: CommissionBaseFormula;
+  readonly commission_basis_cents: number;
+  readonly affiliate_rate_bps: number;
+  readonly creator_commission_cents: number;
+  readonly payout_hold_days: number;
+  readonly payout_trigger: PayoutTrigger;
+  readonly clawback_on_refund: boolean;
+  readonly platform_net_margin_cents: number;
+  readonly platform_net_margin_pct: number;
+}
+
+export interface CrossDomainInvariantIssue {
+  readonly code: CrossDomainInvariantCode;
+  readonly severity: 'error' | 'warning';
+  readonly domains: readonly DomainName[];
+  readonly key: string;
+  readonly message: string;
+  readonly remediation: string;
+}
+
+export interface DomainPipelineResult {
+  readonly runtime_context: RuntimeContext;
+  readonly order_gross_usd: number;
+  readonly trade: TradeQuoteContract;
+  readonly marketing: MarketingPromoContract;
+  readonly funds: FundsSettlementContract;
+  readonly commission: CommissionPayoutContract;
+  readonly issues: readonly CrossDomainInvariantIssue[];
+  readonly healthy: boolean;
 }

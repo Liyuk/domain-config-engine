@@ -16,12 +16,12 @@ describe('CLI Subcommands, MCP Read/Proposal Boundary & Demo Bundle', () => {
   it('runs resolve, lint, diff, promote, release, and ofrep-export via bin/dce.mjs', () => {
     const resolveOut = execFileSync(
       process.execPath,
-      [BIN, 'resolve', '--country', 'UK', '--channel', 'web', '--contract', 'commerce'],
+      [BIN, 'resolve', '--country', 'UK', '--channel', 'web', '--contract', 'trade'],
       { encoding: 'utf8' },
     );
     const dto = JSON.parse(resolveOut);
-    assert.equal(dto.domain, 'commerce');
-    assert.equal(dto.values['commerce.checkout.currency'], 'GBP');
+    assert.equal(dto.domain, 'trade');
+    assert.equal(dto.values['trade.checkout.currency'], 'GBP');
 
     const diffOut = execFileSync(
       process.execPath,
@@ -110,7 +110,7 @@ describe('CLI Subcommands, MCP Read/Proposal Boundary & Demo Bundle', () => {
 
     const html = readFileSync(htmlPath, 'utf8');
     assert.ok(html.includes('domain-config-engine'));
-    assert.ok(html.includes('v1.3.0'));
+    assert.ok(html.includes('v2.0.0'));
     assert.equal(html.includes('Seed = 20261214'), false);
     assert.equal(html.includes('种子 = 20261214'), false);
     assert.equal(/https?:\/\/(cdn\.|unpkg\.|fonts\.googleapis)/i.test(html), false);

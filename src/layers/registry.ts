@@ -23,11 +23,22 @@ export const CONFIG_LAYERS: readonly ConfigLayer[] = [
   'orchestration',
 ];
 
+export const PRIMARY_DOMAINS: readonly DomainName[] = [
+  'trade',
+  'marketing',
+  'funds',
+  'commission',
+];
+
 export const BUSINESS_DOMAINS: readonly DomainName[] = [
+  'trade',
+  'marketing',
+  'funds',
+  'commission',
+  'operations',
   'commerce',
   'search',
   'growth',
-  'operations',
   'content',
 ];
 

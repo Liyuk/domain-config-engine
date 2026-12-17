@@ -86,7 +86,11 @@ export function computeBlastRadiusDiff(
       }
 
       // Check Silent 200-OK risk on proposed snapshot
-      const checkoutEnabled = Boolean(afterSnap.by_key['commerce.checkout.enabled']?.value);
+      const checkoutEnabled = Boolean(
+        afterSnap.by_key['trade.checkout.enabled']?.value ??
+          afterSnap.by_key['commerce.checkout.enabled']?.value ??
+          true,
+      );
       if (
         schema.layer === 'presentation' &&
         schema.required_contract_fields &&
@@ -103,7 +107,8 @@ export function computeBlastRadiusDiff(
         }
       }
       if (
-        schema.key === 'commerce.payment.allowed_methods' &&
+        (schema.key === 'funds.payment.allowed_methods' ||
+          schema.key === 'commerce.payment.allowed_methods') &&
         checkoutEnabled &&
         Array.isArray(afterCell.value) &&
         afterCell.value.length === 0

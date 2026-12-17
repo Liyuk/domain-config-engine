@@ -53,6 +53,9 @@ const MCP_TOOLS = [
             'silent_200',
             'shadow_tx',
             'cross_domain',
+            'double_bleed',
+            'payout_before_settlement',
+            'clawback_unprotected',
           ],
           default: 'baseline',
         },
@@ -63,7 +66,7 @@ const MCP_TOOLS = [
   {
     name: 'dce_lint_rules',
     description:
-      'Read-only: Run static shadow-transaction boundary linter, explanation-cost gate, silent 200-OK detector, and shared-core promotion check.',
+      'Read-only: Run static shadow-transaction & cross-domain coupling linter, explanation-cost gate, silent 200-OK detector, and shared-core promotion check.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -76,6 +79,9 @@ const MCP_TOOLS = [
             'silent_200',
             'shadow_tx',
             'cross_domain',
+            'double_bleed',
+            'payout_before_settlement',
+            'clawback_unprotected',
           ],
           default: 'baseline',
         },
@@ -96,6 +102,9 @@ const MCP_TOOLS = [
             'silent_200',
             'shadow_tx',
             'cross_domain',
+            'double_bleed',
+            'payout_before_settlement',
+            'clawback_unprotected',
           ],
         },
       },
@@ -126,7 +135,16 @@ const MCP_TOOLS = [
         agent_id: { type: 'string', default: 'coding-agent' },
         scenario: {
           type: 'string',
-          enum: ['baseline', 'uk_payment_narrowing', 'silent_200', 'shadow_tx', 'cross_domain'],
+          enum: [
+            'baseline',
+            'uk_payment_narrowing',
+            'silent_200',
+            'shadow_tx',
+            'cross_domain',
+            'double_bleed',
+            'payout_before_settlement',
+            'clawback_unprotected',
+          ],
           default: 'baseline',
         },
         rules: { type: 'array', description: 'Optional custom ConfigRule[] array' },
@@ -152,7 +170,7 @@ export function handleMcpRequest(req: JsonRpcRequest): Record<string, unknown> |
         capabilities: { tools: {} },
         serverInfo: {
           name: 'domain-config-engine',
-          version: '1.0.0',
+          version: '2.0.0',
         },
       },
     };

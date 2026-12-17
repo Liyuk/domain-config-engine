@@ -1,4 +1,4 @@
-# Ready-to-drop GitOps PR Gate for domain-config-engine (v1.3.0)
+# Ready-to-drop GitOps PR Gate for domain-config-engine (v2.0.0)
 # Copy into your repository at .github/workflows/dce-lint.yml
 name: Domain Config Engine PR Gate
 
@@ -44,7 +44,7 @@ jobs:
           if [ -x "./node_modules/.bin/dce" ]; then
             DCE_CMD=(./node_modules/.bin/dce)
           else
-            DCE_CMD=(npx --yes --package=domain-config-engine@^1.3.0 dce)
+            DCE_CMD=(npx --yes --package=domain-config-engine@^2.0.0 dce)
           fi
 
           TARGETS=()

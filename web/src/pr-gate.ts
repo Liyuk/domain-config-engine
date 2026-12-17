@@ -1,4 +1,4 @@
-export const DCE_GITHUB_ACTION_YAML = `# Ready-to-drop GitOps PR Gate for domain-config-engine (v1.3.0)
+export const DCE_GITHUB_ACTION_YAML = `# Ready-to-drop GitOps PR Gate for domain-config-engine (v2.0.0)
 # Copy into your repository at .github/workflows/dce-lint.yml
 name: Domain Config Engine PR Gate
 
@@ -44,7 +44,7 @@ jobs:
           if [ -x "./node_modules/.bin/dce" ]; then
             DCE_CMD=(./node_modules/.bin/dce)
           else
-            DCE_CMD=(npx --yes --package=domain-config-engine@^1.3.0 dce)
+            DCE_CMD=(npx --yes --package=domain-config-engine@^2.0.0 dce)
           fi
 
           TARGETS=()
@@ -120,4 +120,4 @@ npx dce diff --patch config/domain-rules.json --json
 npx dce promote --file config/domain-rules.json
 
 # Zero-install CI fallback (without pre-installing domain-config-engine):
-npx --yes --package=domain-config-engine@^1.3.0 dce lint --file config/domain-rules.json --strict`;
+npx --yes --package=domain-config-engine@^2.0.0 dce lint --file config/domain-rules.json --strict`;

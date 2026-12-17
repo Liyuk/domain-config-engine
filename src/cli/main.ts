@@ -57,13 +57,13 @@ function loadRulesFromOption(
 }
 
 function printHelp(): void {
-  process.stdout.write(`domain-config-engine (dce) v1.3.0
-4-layer business-domain config engine with provenance, shadow-tx linter, 10-state governance & OFREP bridge.
+  process.stdout.write(`domain-config-engine (dce) v2.0.0
+4-domain (trade/marketing/funds/commission) config engine with immutable pipeline contracts, cross-domain coupling linter, 10-state governance & OFREP bridge.
 
 Usage:
   dce resolve [--country US|UK|JP|ID|SG] [--channel app|web] [--industry retail|digital_goods|b2b]
               [--user-state anonymous|member|vip] [--campaign-stage baseline|flash_sale|holiday]
-              [--scenario baseline|uk_payment_narrowing|silent_200|shadow_tx|cross_domain]
+              [--scenario baseline|uk_payment_narrowing|silent_200|shadow_tx|cross_domain|double_bleed|payout_before_settlement|clawback_unprotected]
               [--key <key>] [--contract <domain>] [--explain] [--json]
   dce lint [--file <rules.json>] [--scenario <id>] [--strict] [--json]
   dce diff [--scenario <id>] [--patch <rules.json>] [--json]

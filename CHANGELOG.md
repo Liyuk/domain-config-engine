@@ -2,6 +2,23 @@
 
 All notable changes to `domain-config-engine` are documented in this file.
 
+## [2.0.0] - 2026-12-17
+
+### Added
+- **Immutable 4-Domain Contract Pipeline (`src/orchestration/pipeline.ts`, `src/types.ts`, `src/index.ts`):**
+  - Expanded `DomainName` with `'trade' | 'marketing' | 'funds' | 'commission'` as primary domains while preserving legacy domain names for backward compatibility.
+  - Added `evaluateDomainPipeline(registry, rules, context, orderGrossUsd = 200)` using exact integer-cent math across sequential immutable contracts: `TradeQuoteContract` → `MarketingPromoContract` → `FundsSettlementContract` → `CommissionPayoutContract`, computing Platform Unit Economics (`net_settled_cash - tax_remittance - processing_fee - platform_promo_subsidy - creator_commission = platform_net_margin_cents` and `platform_net_margin_pct`).
+- **3 Cross-Domain Coupling Invariants (`src/guardrails/linter.ts`):**
+  - Added `DCE_MARGIN_DOUBLE_BLEED`, `DCE_PAYOUT_BEFORE_SETTLEMENT`, and `DCE_CLAWBACK_RISK_UNPROTECTED` evaluated across matrix contexts alongside existing ACL, `locked_floor`, `Explanation Cost <= 20`, Silent 200-OK, statutory tax display, and COD risk ceiling checks, with clean compatibility for legacy `commerce.*` specs.
+- **4-Domain Registry, Scenarios & Fault Presets (`src/demo/dataset.ts`, `tests/pipeline-and-coupling.test.ts`):**
+  - Re-centered `DEFAULT_SCHEMA_KEYS` & `DEFAULT_RULES` around `trade.*`, `marketing.*`, `funds.*`, `commission.*`, `presentation.*`, and `orchestration.order.stages` across `US / UK / JP / SG / ID` × `Web / iOS App` × `Standard Order / Holiday Promo + Creator Affiliate / COD High-Risk`.
+  - Added 6 new pipeline & coupling unit tests (34 total passing tests across 7 suites).
+
+### Changed
+- **4-Domain Coupling Workbench (`web/src/overview.ts`, `web/src/app.ts`, `web/src/styles.css`, `src/demo/i18n.ts`):**
+  - Redesigned Tab 1 (`?tab=overview`) into the interactive **4-Domain Coupling Workbench** (`① Trade → ② Marketing → ③ Funds → ④ Commission`), featuring a live **Platform Unit Economics / Net Margin Bar**, 4 one-click **Cross-Domain Coupling Fault Triggers**, inline CI PR Gate Alerts, a **Domain Ownership Matrix**, and a 4-layer config waterfall with 1-line `evaluateDomainPipeline(...)` SDK call.
+  - Aligned Tabs 2–4, `examples/github-action/sample-rules.json`, `examples/github-action/dce-lint.yml`, `src/cli/main.ts`, `src/cli/mcp.ts`, `README.md`, `README.zh-CN.md`, `docs/PROJECT_STORY.md`, and `docs/screenshots/{hero,hero-zh,explorer,guardrails}.{png,webp}` to `v2.0.0`.
+
 ## [1.3.0] - 2026-12-17
 
 ### Added

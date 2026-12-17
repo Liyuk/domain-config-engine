@@ -12,8 +12,9 @@ import {
   createDemoRegistry,
   evaluateOfrepBulk,
   evaluateOfrepKey,
-  getCheckoutFaultPreset,
+  getCrossDomainFaultPreset,
   getDemoScenario,
+  getWorkbenchScenarioConfig,
   lintConfiguration,
   localizeAction,
   localizeAuditNote,
@@ -35,10 +36,10 @@ import {
   resolveAllForContext,
   type CampaignStage,
   type ChannelCode,
-  type CheckoutFaultId,
   type ConfigRule,
   type ConfigValue,
   type CountryCode,
+  type CrossDomainFaultId,
   type DemoScenarioId,
   type DomainName,
   type IndustryCode,
@@ -47,6 +48,7 @@ import {
   type ResolvedConfigCell,
   type UiLang,
   type UserStateCode,
+  type WorkbenchScenarioId,
 } from '../../src/index.ts';
 import { renderOverviewTab } from './overview.ts';
 import { DCE_CLI_GATE_SNIPPET, DCE_GITHUB_ACTION_YAML } from './pr-gate.ts';
@@ -59,13 +61,12 @@ interface AppState {
   theme: 'light' | 'dark';
   prGateOpen: boolean;
   copiedBlock: 'workflow' | 'cli' | null;
-  // Tab 1: Live Checkout Sandbox
+  // Tab 1: 4-Domain Coupling Workbench
   sandboxCountry: Exclude<CountryCode, 'GLOBAL'>;
   sandboxChannel: ChannelCode;
-  sandboxUserState: UserStateCode;
-  sandboxCampaignStage: CampaignStage;
-  sandboxPayMethod: string;
-  sandboxFault: CheckoutFaultId | null;
+  sandboxScenario: WorkbenchScenarioId;
+  sandboxGrossUsd: 100 | 250 | 500;
+  sandboxFault: CrossDomainFaultId | null;
   // Tab 2: Explorer (Config Matrix & PR Diff)
   scenario: DemoScenarioId;
   country: Exclude<CountryCode, 'GLOBAL'>;
@@ -76,7 +77,7 @@ interface AppState {
   domainFilter: 'all' | DomainName;
   selectedKey: string;
   contractTab: 'provenance' | 'contract' | 'ofrep';
-  // Tab 3: Guardrails & Blast-Radius
+  // Tab 3: Guardrails & Cross-Domain Rules
   guardrailPreset: DemoScenarioId | 'promoted' | 'custom';
   guardrailRules: ConfigRule[];
   selectedMatrixCellIdx: number | null;
@@ -140,7 +141,7 @@ function createInitialGovernanceEngine(
     id: 'engineer.li',
     type: 'human',
     role: 'domain_owner',
-    domain: 'commerce',
+    domain: 'trade',
   });
   return { govEngine, activeReleaseId: draft.release_id };
 }
@@ -164,7 +165,7 @@ function getLangFromUrl(): UiLang {
 
 const initialLang = getLangFromUrl();
 const initialGov = createInitialGovernanceEngine('uk_bnpl_rollout', initialLang);
-const initialGuardrailScenario = getDemoScenario('silent_200');
+const initialGuardrailScenario = getDemoScenario('double_bleed');
 
 const state: AppState = {
   tab: getTabFromUrl(),
@@ -172,11 +173,10 @@ const state: AppState = {
   theme: 'light',
   prGateOpen: false,
   copiedBlock: null,
-  sandboxCountry: 'JP',
-  sandboxChannel: 'app',
-  sandboxUserState: 'anonymous',
-  sandboxCampaignStage: 'baseline',
-  sandboxPayMethod: 'card',
+  sandboxCountry: 'UK',
+  sandboxChannel: 'web',
+  sandboxScenario: 'holiday_promo_affiliate',
+  sandboxGrossUsd: 250,
   sandboxFault: null,
   scenario: 'baseline',
   country: 'UK',
@@ -185,16 +185,16 @@ const state: AppState = {
   user_state: 'anonymous',
   campaign_stage: 'baseline',
   domainFilter: 'all',
-  selectedKey: 'commerce.payment.allowed_methods',
+  selectedKey: 'funds.payment.allowed_methods',
   contractTab: 'provenance',
-  guardrailPreset: 'silent_200',
+  guardrailPreset: 'double_bleed',
   guardrailRules: initialGuardrailScenario.rules,
   selectedMatrixCellIdx: null,
-  editorKey: 'presentation.product_card.fields',
-  editorDomain: 'commerce',
-  editorScopeLevel: 'channel',
-  editorScopeValue: 'web',
-  editorValueText: '["title", "rating", "seller_badge"]',
+  editorKey: 'commission.base_formula',
+  editorDomain: 'commission',
+  editorScopeLevel: 'global',
+  editorScopeValue: 'global',
+  editorValueText: '"gross_pre_promo"',
   editorError: null,
   guardrailNotice: null,
   releasePreset: 'uk_bnpl_rollout',
@@ -249,7 +249,7 @@ function renderTopbar(): string {
           <div class="brand-title-row">
             <span class="brand-logo">DCE</span>
             <div>
-              <h1>domain-config-engine <span class="version-pill">v1.3.0</span></h1>
+              <h1>domain-config-engine <span class="version-pill">v2.0.0</span></h1>
               <p class="subtitle">${esc(t.subtitle)}</p>
             </div>
           </div>
@@ -350,6 +350,9 @@ function renderExplorerTab(): string {
 
   const scenarioOptions: DemoScenarioId[] = [
     'baseline',
+    'double_bleed',
+    'payout_before_settlement',
+    'clawback_unprotected',
     'uk_payment_narrowing',
     'uk_bnpl_rollout',
     'silent_200',
@@ -405,6 +408,15 @@ function renderExplorerTab(): string {
       </div>`;
   }).join('');
 
+  const domainOptions: DomainName[] = [
+    'trade',
+    'marketing',
+    'funds',
+    'commission',
+    'operations',
+    'content',
+  ];
+
   return `
   <section class="panel controls-panel">
     <div class="control-row">
@@ -446,11 +458,12 @@ function renderExplorerTab(): string {
         <label>${esc(t.domain)}</label>
         <select data-select="domainFilter">
           <option value="all" ${state.domainFilter === 'all' ? 'selected' : ''}>${esc(t.allDomains)}</option>
-          <option value="commerce" ${state.domainFilter === 'commerce' ? 'selected' : ''}>${esc(localizeDomain('commerce', state.lang))}</option>
-          <option value="search" ${state.domainFilter === 'search' ? 'selected' : ''}>${esc(localizeDomain('search', state.lang))}</option>
-          <option value="growth" ${state.domainFilter === 'growth' ? 'selected' : ''}>${esc(localizeDomain('growth', state.lang))}</option>
-          <option value="operations" ${state.domainFilter === 'operations' ? 'selected' : ''}>${esc(localizeDomain('operations', state.lang))}</option>
-          <option value="content" ${state.domainFilter === 'content' ? 'selected' : ''}>${esc(localizeDomain('content', state.lang))}</option>
+          ${domainOptions
+            .map(
+              (d) =>
+                `<option value="${d}" ${state.domainFilter === d ? 'selected' : ''}>${esc(localizeDomain(d, state.lang))}</option>`,
+            )
+            .join('')}
         </select>
       </div>
       <div class="control-group grow">
@@ -620,13 +633,25 @@ function renderGuardrailsTab(): string {
       : diff.cells.find((c) => c.changed) ?? null;
 
   const presetKeys: Array<keyof typeof g.presetLabels> = [
+    'double_bleed',
+    'payout_before_settlement',
+    'clawback_unprotected',
+    'cross_domain',
+    'uk_payment_narrowing',
     'silent_200',
     'shadow_tx',
-    'uk_payment_narrowing',
-    'cross_domain',
     'uk_bnpl_rollout',
     'promoted',
     'baseline',
+  ];
+
+  const authorDomains: DomainName[] = [
+    'trade',
+    'marketing',
+    'funds',
+    'commission',
+    'operations',
+    'content',
   ];
 
   return `
@@ -657,11 +682,9 @@ function renderGuardrailsTab(): string {
       <div class="control-group">
         <label>${esc(g.editorDomain)}</label>
         <select data-editor="editorDomain">
-          <option value="commerce" ${state.editorDomain === 'commerce' ? 'selected' : ''}>commerce</option>
-          <option value="search" ${state.editorDomain === 'search' ? 'selected' : ''}>search</option>
-          <option value="growth" ${state.editorDomain === 'growth' ? 'selected' : ''}>growth</option>
-          <option value="operations" ${state.editorDomain === 'operations' ? 'selected' : ''}>operations</option>
-          <option value="content" ${state.editorDomain === 'content' ? 'selected' : ''}>content</option>
+          ${authorDomains
+            .map((d) => `<option value="${d}" ${state.editorDomain === d ? 'selected' : ''}>${d}</option>`)
+            .join('')}
         </select>
       </div>
       <div class="control-group">
@@ -1038,9 +1061,8 @@ function render(): void {
         lang: state.lang,
         country: state.sandboxCountry,
         channel: state.sandboxChannel,
-        userState: state.sandboxUserState,
-        campaignStage: state.sandboxCampaignStage,
-        selectedPayMethod: state.sandboxPayMethod,
+        workbenchScenario: state.sandboxScenario,
+        orderGrossUsd: state.sandboxGrossUsd,
         activeFault: state.sandboxFault,
       });
       break;
@@ -1067,7 +1089,7 @@ function bindEvents(): void {
     });
   });
 
-  // Tab 1 Live Checkout Sandbox events
+  // Tab 1: 4-Domain Coupling Workbench events
   document.querySelectorAll<HTMLElement>('[data-sandbox-country]').forEach((el) => {
     el.addEventListener('click', () => {
       state.sandboxCountry = el.dataset.sandboxCountry as Exclude<CountryCode, 'GLOBAL'>;
@@ -1082,36 +1104,31 @@ function bindEvents(): void {
     });
   });
 
-  document.querySelectorAll<HTMLElement>('[data-sandbox-tier]').forEach((el) => {
+  document.querySelectorAll<HTMLElement>('[data-sandbox-scenario]').forEach((el) => {
     el.addEventListener('click', () => {
-      state.sandboxUserState = el.dataset.sandboxTier as UserStateCode;
+      state.sandboxScenario = el.dataset.sandboxScenario as WorkbenchScenarioId;
       render();
     });
   });
 
-  document.querySelectorAll<HTMLInputElement>('[data-sandbox-promo]').forEach((el) => {
-    el.addEventListener('change', () => {
-      state.sandboxCampaignStage = el.checked ? 'flash_sale' : 'baseline';
-      render();
-    });
-  });
-
-  document.querySelectorAll<HTMLElement>('[data-select-pay-method]').forEach((el) => {
+  document.querySelectorAll<HTMLElement>('[data-sandbox-gross]').forEach((el) => {
     el.addEventListener('click', () => {
-      state.sandboxPayMethod = el.dataset.selectPayMethod!;
+      state.sandboxGrossUsd = Number(el.dataset.sandboxGross) as 100 | 250 | 500;
       render();
     });
   });
 
   document.querySelectorAll<HTMLElement>('[data-fault-inject]').forEach((el) => {
     el.addEventListener('click', () => {
-      const fid = el.dataset.faultInject as CheckoutFaultId;
+      const fid = el.dataset.faultInject as CrossDomainFaultId;
       if (state.sandboxFault === fid) {
         state.sandboxFault = null;
       } else {
-        const preset = getCheckoutFaultPreset(fid);
+        const preset = getCrossDomainFaultPreset(fid);
         state.sandboxFault = fid;
-        state.sandboxCountry = preset.targetCountry;
+        if (preset.targetCountry) {
+          state.sandboxCountry = preset.targetCountry;
+        }
       }
       render();
     });
@@ -1178,7 +1195,7 @@ function bindEvents(): void {
         const res = promoteSharedCore(
           registry,
           baseline.rules,
-          'commerce.refund.auto_approve_window_hours',
+          'trade.refund.auto_approve_window_hours',
         );
         state.guardrailRules = res.updatedRules;
       } else if (preset !== 'custom') {
@@ -1255,7 +1272,7 @@ function bindEvents(): void {
               id: 'engineer.li',
               type: 'human',
               role: 'domain_owner',
-              domain: 'commerce',
+              domain: 'trade',
             });
             state.governanceNotice =
               rec.state === 'Rejected'
@@ -1273,10 +1290,10 @@ function bindEvents(): void {
           }
           case 'approve-domain': {
             const rec = state.govEngine.approve(state.activeReleaseId, {
-              id: 'alice.commerce',
+              id: 'alice.trade',
               type: 'human',
               role: 'domain_owner',
-              domain: 'commerce',
+              domain: 'trade',
             });
             state.governanceNotice = {
               kind: 'info',
@@ -1363,7 +1380,7 @@ function bindEvents(): void {
               id: 'engineer.li',
               type: 'human',
               role: 'domain_owner',
-              domain: 'commerce',
+              domain: 'trade',
             });
             state.governanceNotice = {
               kind: 'info',
@@ -1373,9 +1390,13 @@ function bindEvents(): void {
           }
         }
       } catch (err) {
+        const codePrefix =
+          err && typeof err === 'object' && 'code' in err && typeof (err as { code: unknown }).code === 'string'
+            ? `[${(err as { code: string }).code}] `
+            : '';
         state.governanceNotice = {
           kind: 'error',
-          text: err instanceof Error ? err.message : String(err),
+          text: `${codePrefix}${err instanceof Error ? err.message : String(err)}`,
         };
       }
       render();
@@ -1427,7 +1448,8 @@ function bindEvents(): void {
         render();
       } else if (action === 'inspect-fault-guardrails') {
         if (state.sandboxFault) {
-          const preset = getCheckoutFaultPreset(state.sandboxFault);
+          const scenarioCfg = getWorkbenchScenarioConfig(state.sandboxScenario);
+          const preset = getCrossDomainFaultPreset(state.sandboxFault, scenarioCfg.rules);
           state.guardrailPreset = 'custom';
           state.guardrailRules = preset.rules;
           state.selectedMatrixCellIdx = null;
@@ -1436,27 +1458,27 @@ function bindEvents(): void {
         }
         setTab('guardrails');
       } else if (action === 'open-sandbox-in-explorer') {
+        const scenarioCfg = getWorkbenchScenarioConfig(state.sandboxScenario);
         state.scenario = 'baseline';
         state.country = state.sandboxCountry;
         state.channel = state.sandboxChannel;
         state.industry = 'retail';
-        state.user_state = state.sandboxUserState;
-        state.campaign_stage = state.sandboxCampaignStage;
+        state.user_state = 'anonymous';
+        state.campaign_stage = scenarioCfg.campaignStage;
         state.domainFilter = 'all';
         state.selectedKey =
           state.sandboxCountry === 'JP'
-            ? 'commerce.fraud.verification_floor'
-            : 'commerce.payment.allowed_methods';
+            ? 'funds.fraud.verification_floor'
+            : 'funds.payment.allowed_methods';
         state.contractTab = 'provenance';
         setTab('explorer');
       } else if (action === 'reset-all') {
         state.prGateOpen = false;
         state.copiedBlock = null;
-        state.sandboxCountry = 'JP';
-        state.sandboxChannel = 'app';
-        state.sandboxUserState = 'anonymous';
-        state.sandboxCampaignStage = 'baseline';
-        state.sandboxPayMethod = 'card';
+        state.sandboxCountry = 'UK';
+        state.sandboxChannel = 'web';
+        state.sandboxScenario = 'holiday_promo_affiliate';
+        state.sandboxGrossUsd = 250;
         state.sandboxFault = null;
         state.scenario = 'baseline';
         state.country = 'UK';
@@ -1465,10 +1487,10 @@ function bindEvents(): void {
         state.user_state = 'anonymous';
         state.campaign_stage = 'baseline';
         state.domainFilter = 'all';
-        state.selectedKey = 'commerce.payment.allowed_methods';
+        state.selectedKey = 'funds.payment.allowed_methods';
         state.contractTab = 'provenance';
-        state.guardrailPreset = 'silent_200';
-        state.guardrailRules = getDemoScenario('silent_200').rules;
+        state.guardrailPreset = 'double_bleed';
+        state.guardrailRules = getDemoScenario('double_bleed').rules;
         state.selectedMatrixCellIdx = null;
         state.editorError = null;
         state.guardrailNotice = null;

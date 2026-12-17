@@ -226,7 +226,7 @@ describe('10-State Release Governance & OpenFeature/OFREP Bridge', () => {
     const single = evaluateOfrepKey(
       registry,
       baseline.rules,
-      'commerce.payment.allowed_methods',
+      'funds.payment.allowed_methods',
       { country: 'UK', channel: 'web' },
     );
     assert.equal(single.reason, 'TARGETING_MATCH');

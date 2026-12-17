@@ -31,7 +31,7 @@ describe('Single-Pass Inheritance Engine & Cell-Level Provenance', () => {
       country: 'UK',
       channel: 'web',
     });
-    const payments = ukSnap.by_key['commerce.payment.allowed_methods']!;
+    const payments = ukSnap.by_key['funds.payment.allowed_methods']!;
     assert.deepEqual(payments.value, ['card', 'apple_pay', 'paypal']);
     assert.equal(payments.sourceProvenance.winning_scope, 'country');
     assert.equal(payments.sourceProvenance.winning_scope_label, 'country:UK');
@@ -50,7 +50,7 @@ describe('Single-Pass Inheritance Engine & Cell-Level Provenance', () => {
       industry: 'digital_goods',
       channel: 'app',
     });
-    assert.deepEqual(idDigital.by_key['commerce.payment.allowed_methods']!.value, [
+    assert.deepEqual(idDigital.by_key['funds.payment.allowed_methods']!.value, [
       'card',
       'google_pay',
     ]);
@@ -62,7 +62,7 @@ describe('Single-Pass Inheritance Engine & Cell-Level Provenance', () => {
       country: 'UK',
       channel: 'web',
     });
-    const payments = ukSnap.by_key['commerce.payment.allowed_methods']!;
+    const payments = ukSnap.by_key['funds.payment.allowed_methods']!;
     assert.deepEqual(payments.value, ['card', 'apple_pay']);
     assert.deepEqual(payments.sourceProvenance.blocked_additions, ['crypto_voucher']);
   });
@@ -72,7 +72,7 @@ describe('Single-Pass Inheritance Engine & Cell-Level Provenance', () => {
       country: 'JP',
       channel: 'web',
     });
-    assert.equal(jpSnap.by_key['commerce.fraud.verification_floor']!.value, 3);
+    assert.equal(jpSnap.by_key['funds.fraud.verification_floor']!.value, 3);
 
     const scenario = getDemoScenario('uk_payment_narrowing');
     const idFlashSnap = resolveAllForContext(registry, scenario.rules, {
@@ -80,7 +80,7 @@ describe('Single-Pass Inheritance Engine & Cell-Level Provenance', () => {
       channel: 'app',
       campaign_stage: 'flash_sale',
     });
-    const fraud = idFlashSnap.by_key['commerce.fraud.verification_floor']!;
+    const fraud = idFlashSnap.by_key['funds.fraud.verification_floor']!;
     assert.equal(fraud.value, 2);
     assert.match(fraud.sourceProvenance.lock_reason ?? '', /locked floor is 2/i);
   });
@@ -104,12 +104,16 @@ describe('Single-Pass Inheritance Engine & Cell-Level Provenance', () => {
       country: 'UK',
       channel: 'web',
     });
-    const commerceDto = projectToDomainConsumer(ukSnap, 'commerce');
-    assert.equal(commerceDto.domain, 'commerce');
-    assert.equal(commerceDto.values['commerce.checkout.currency'], 'GBP');
-    assert.equal(commerceDto.values['operations.compliance.disclosures'], undefined);
+    const tradeDto = projectToDomainConsumer(ukSnap, 'trade');
+    assert.equal(tradeDto.domain, 'trade');
+    assert.equal(tradeDto.values['trade.checkout.currency'], 'GBP');
+    assert.equal(tradeDto.values['operations.compliance.disclosures'], undefined);
 
-    const serialized = JSON.stringify(commerceDto);
+    const fundsDto = projectToDomainConsumer(ukSnap, 'funds');
+    assert.equal(fundsDto.domain, 'funds');
+    assert.deepEqual(fundsDto.values['funds.payment.allowed_methods'], ['card', 'apple_pay', 'paypal']);
+
+    const serialized = JSON.stringify({ tradeDto, fundsDto });
     assert.equal(serialized.includes('rule-uk-payments-subtract-sepa'), false);
     assert.equal(serialized.includes('rule-eu-payments'), false);
   });

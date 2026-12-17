@@ -591,7 +591,7 @@ select, input[type="text"] {
   border: 1px solid transparent;
 }
 .alert-warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
-.alert-fail { background: var(--fail-bg); color: var(--fail); border-color: var(--fail); }
+.alert-fail, .alert-error { background: var(--fail-bg); color: var(--fail); border-color: var(--fail); }
 .alert-pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass); }
 .alert-info { background: var(--info-bg); color: var(--info); border-color: var(--info); }
 
@@ -919,12 +919,12 @@ select, input[type="text"] {
 .fault-buttons {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 .fault-btn {
   width: 100%;
   text-align: left;
-  padding: 7px 10px;
+  padding: 5px 9px;
   border: 1px solid rgba(207, 34, 46, 0.35);
   border-left: 4px solid var(--fail);
   border-radius: 7px;
@@ -1383,6 +1383,254 @@ select, input[type="text"] {
 }
 @media (max-width: 1020px) {
   .wf-arrow { display: none; }
+}
+
+/* 4-Domain Logic Coupling Workbench (v2.0.0) */
+.domain-trade { background: var(--info-bg); color: var(--info); }
+.domain-marketing { background: var(--warn-bg); color: var(--warn); }
+.domain-funds { background: var(--indigo-bg); color: var(--indigo); }
+.domain-commission { background: var(--pass-bg); color: var(--pass); }
+.domain-operations { background: var(--accent-soft); color: var(--accent); }
+.domain-content { background: var(--surface-alt); color: var(--ink-muted); }
+
+.workbench-4domain-grid {
+  grid-template-columns: minmax(340px, 0.72fr) minmax(0, 1.48fr);
+}
+@media (max-width: 1100px) {
+  .workbench-4domain-grid { grid-template-columns: 1fr; }
+}
+
+.pipeline-panel {
+  border-top: 3px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pipeline-panel.pipeline-has-fault {
+  border-top-color: var(--fail);
+}
+.pipeline-status-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.pipeline-status-pill.status-ok {
+  background: var(--pass-bg);
+  color: var(--pass);
+  border: 1px solid rgba(26, 127, 55, 0.3);
+}
+.pipeline-status-pill.status-bad {
+  background: var(--fail-bg);
+  color: var(--fail);
+  border: 1px solid var(--fail);
+}
+
+.pipeline-4col {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+@media (max-width: 1260px) {
+  .pipeline-4col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .pipeline-4col { grid-template-columns: 1fr; }
+}
+
+.domain-pipe-card {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 0;
+}
+.domain-card-trade { border-top-color: var(--info); }
+.domain-card-marketing { border-top-color: var(--warn); }
+.domain-card-funds { border-top-color: var(--indigo); }
+.domain-card-commission { border-top-color: var(--pass); }
+.domain-pipe-card.domain-card-fault {
+  border-color: var(--fail);
+  border-top-width: 4px;
+  background: var(--fail-bg);
+  box-shadow: 0 0 0 1px var(--fail);
+}
+
+.domain-pipe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.domain-pipe-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.domain-pipe-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-muted);
+}
+
+.domain-facts-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.domain-fact-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+.domain-fact-row dt {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+}
+.domain-fact-row dd {
+  margin: 1px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.domain-boundary-box {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bnd-owns { color: var(--pass); }
+.bnd-reads { color: var(--info); }
+.bnd-forbid { color: var(--fail); }
+
+.pipe-arrow {
+  position: absolute;
+  right: -10px;
+  top: 48%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+@media (max-width: 1260px) {
+  .pipe-arrow { display: none; }
+}
+
+.unit-econ-box {
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+}
+.unit-econ-box.unit-econ-green {
+  background: var(--surface-alt);
+  border-left: 4px solid var(--pass);
+}
+.unit-econ-box.unit-econ-red {
+  background: var(--fail-bg);
+  border-color: var(--fail);
+  border-left: 5px solid var(--fail);
+}
+.unit-econ-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.unit-econ-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.unit-econ-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+.unit-econ-green .unit-econ-pill {
+  background: var(--pass-bg);
+  color: var(--pass);
+}
+.unit-econ-red .unit-econ-pill {
+  background: var(--fail);
+  color: #FFFFFF;
+}
+.unit-econ-equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink);
+  margin-bottom: 7px;
+}
+.unit-econ-eq-result {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+}
+.unit-econ-red .unit-econ-eq-result {
+  border-color: var(--fail);
+  color: var(--fail);
+}
+.margin-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.margin-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pass);
+  transition: width 0.2s ease;
+}
+.unit-econ-red .margin-bar-fill {
+  background: var(--fail);
+}
+
+.ownership-matrix-wrap {
+  margin-bottom: 9px;
+}
+.ownership-table th {
+  font-size: 10.5px;
+}
+.ownership-table td {
+  font-size: 11.75px;
 }
 
 /* PR Gate Modal & Copyable Snippets */

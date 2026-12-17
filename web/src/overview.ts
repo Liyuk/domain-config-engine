@@ -1,20 +1,21 @@
 import {
   UI_DICT,
   computeBlastRadiusDiff,
-  getCheckoutFaultPreset,
+  evaluateDomainPipeline,
+  getCrossDomainFaultPreset,
   getDemoScenario,
+  getWorkbenchScenarioConfig,
   lintConfiguration,
   localizeDiagnostic,
   resolveAllForContext,
-  type CampaignStage,
-  type ChannelCode,
-  type CheckoutFaultId,
   type ConfigRule,
   type ConfigValue,
   type CountryCode,
+  type ChannelCode,
+  type CrossDomainFaultId,
   type LayerRegistry,
   type UiLang,
-  type UserStateCode,
+  type WorkbenchScenarioId,
 } from '../../src/index.ts';
 
 function esc(value: unknown): string {
@@ -25,15 +26,20 @@ function esc(value: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
+function fmtUsdCents(cents: number): string {
+  const neg = cents < 0;
+  const abs = Math.abs(cents);
+  return `${neg ? '-' : ''}$${(abs / 100).toFixed(2)}`;
+}
+
 export interface OverviewRenderParams {
   registry: LayerRegistry;
   lang: UiLang;
   country: Exclude<CountryCode, 'GLOBAL'>;
   channel: ChannelCode;
-  userState: UserStateCode;
-  campaignStage: CampaignStage;
-  selectedPayMethod: string;
-  activeFault: CheckoutFaultId | null;
+  workbenchScenario: WorkbenchScenarioId;
+  orderGrossUsd: 100 | 250 | 500;
+  activeFault: CrossDomainFaultId | null;
 }
 
 const COUNTRY_META: Record<
@@ -47,163 +53,51 @@ const COUNTRY_META: Record<
   ID: { flag: '🇮🇩', nameEn: 'ID', nameZh: 'ID 印尼' },
 };
 
-const PAYMENT_LABELS: Record<string, { en: string; zh: string; icon: string }> = {
-  card: { en: 'Card', zh: '银行卡', icon: '💳' },
-  apple_pay: { en: 'Apple Pay', zh: 'Apple Pay', icon: '' },
-  google_pay: { en: 'Google Pay', zh: 'Google Pay', icon: 'G' },
-  paypal: { en: 'PayPal', zh: 'PayPal', icon: 'P' },
-  konbini: { en: 'Konbini', zh: '便利店 Konbini', icon: '🏪' },
-  paynow: { en: 'PayNow', zh: 'PayNow 扫码', icon: '⚡' },
-  cod: { en: 'COD', zh: '货到付款 COD', icon: '📦' },
-  sepa: { en: 'SEPA', zh: 'SEPA 转账', icon: '🏦' },
+const PAYMENT_LABELS: Record<string, { en: string; zh: string }> = {
+  card: { en: 'Card', zh: '银行卡' },
+  apple_pay: { en: 'Apple Pay', zh: 'Apple Pay' },
+  google_pay: { en: 'Google Pay', zh: 'Google Pay' },
+  paypal: { en: 'PayPal', zh: 'PayPal' },
+  konbini: { en: 'Konbini', zh: '便利店 Konbini' },
+  paynow: { en: 'PayNow', zh: 'PayNow' },
+  cod: { en: 'COD', zh: '货到付款 COD' },
+  sepa: { en: 'SEPA', zh: 'SEPA' },
 };
-
-const DISCLOSURE_LABELS: Record<string, { en: string; zh: string }> = {
-  terms_of_service: { en: 'Terms of Service', zh: '服务条款' },
-  privacy_notice: { en: 'Privacy Notice', zh: '隐私声明' },
-  gdpr_right_to_erasure: { en: 'GDPR Right to Erasure (14-day)', zh: 'GDPR 数据删除权（欧盟）' },
-  uk_consumer_rights_2015: { en: 'UK Consumer Rights Act 2015', zh: '英国 2015 消费者权益法' },
-  tokushoho_notice: {
-    en: 'Tokushoho Statutory Notice (Art. 11 & 12-6)',
-    zh: '特定商取引法に基づく表記（第11条・12条の6）',
-  },
-  kominfo_pse_notice: {
-    en: 'Kominfo PSE & PP 80/2019 Bahasa Disclosure',
-    zh: '印尼 Kominfo PSE 与 PP 80/2019 披露',
-  },
-  pdpa_consent_notice: {
-    en: 'SG PDPA Consent & IRAS GST UEN Receipt',
-    zh: '新加坡 PDPA 同意书与 IRAS GST 发票号',
-  },
-  app_tracking_transparency: {
-    en: 'iOS App Tracking Transparency (ATT)',
-    zh: 'iOS App 隐私追踪授权 (ATT)',
-  },
-};
-
-function formatPriceSample(
-  country: Exclude<CountryCode, 'GLOBAL'>,
-  currency: string,
-  taxMode: string,
-  lang: UiLang,
-): {
-  subtotal: string;
-  taxLine: string;
-  taxBadge: string;
-  total: string;
-} {
-  const inclusive = taxMode === 'vat_inclusive';
-  switch (country) {
-    case 'US':
-      return {
-        subtotal: '$199.00',
-        taxLine: lang === 'zh' ? '+ $16.42 预估消费税 (按州)' : '+ $16.42 est. state tax',
-        taxBadge: lang === 'zh' ? '税前价 tax_exclusive' : 'Tax Exclusive',
-        total: '$215.42',
-      };
-    case 'UK':
-      return inclusive
-        ? {
-            subtotal: '£165.00',
-            taxLine: lang === 'zh' ? '已含 20% VAT (£27.50)' : 'Includes 20% VAT (£27.50)',
-            taxBadge: lang === 'zh' ? '含税价 vat_inclusive' : 'VAT Inclusive',
-            total: '£165.00',
-          }
-        : {
-            subtotal: '£137.50',
-            taxLine: lang === 'zh' ? '+ £27.50 VAT' : '+ £27.50 VAT',
-            taxBadge: 'tax_exclusive',
-            total: '£165.00',
-          };
-    case 'JP':
-      return inclusive
-        ? {
-            subtotal: '¥29,800',
-            taxLine: lang === 'zh' ? '内消费税 10% (¥2,709) · 零小数' : 'Includes 10% tax (¥2,709) · 0-dec',
-            taxBadge: lang === 'zh' ? '含税总额 税込' : 'Tax Inclusive (税込)',
-            total: '¥29,800',
-          }
-        : {
-            subtotal: '¥27,091',
-            taxLine: lang === 'zh' ? '税前价 (未展示税込)' : 'Pre-tax only (Tax hidden!)',
-            taxBadge: lang === 'zh' ? '⚠ 税前展示违规' : '⚠ Tax Hidden (Violation)',
-            total: '¥27,091',
-          };
-    case 'SG':
-      return {
-        subtotal: 'S$269.00',
-        taxLine: lang === 'zh' ? '已含 9% GST (S$22.21)' : 'Includes 9% GST (S$22.21)',
-        taxBadge: lang === 'zh' ? '含税价 GST Inclusive' : 'GST Inclusive (9%)',
-        total: 'S$269.00',
-      };
-    case 'ID':
-      return {
-        subtotal: 'Rp 2.990.000',
-        taxLine: lang === 'zh' ? '+ 11% PPN (Rp 328.900)' : '+ 11% PPN VAT (Rp 328.900)',
-        taxBadge: lang === 'zh' ? '11% PPN · 印尼盾' : '11% PPN · IDR',
-        total: 'Rp 3.318.900',
-      };
-    default:
-      return {
-        subtotal: `${currency} 199.00`,
-        taxLine: taxMode,
-        taxBadge: taxMode,
-        total: `${currency} 199.00`,
-      };
-  }
-}
 
 function formatTraceStepValue(key: string, val: ConfigValue, lang: UiLang): string {
   switch (key) {
-    case 'commerce.checkout.currency':
-      return `${lang === 'zh' ? '币种' : 'Currency'} → ${String(val)}`;
-    case 'commerce.tax.display_mode':
-      return `${lang === 'zh' ? '税费口径' : 'Tax Display'} → ${
-        val === 'vat_inclusive'
-          ? lang === 'zh'
-            ? '含税展示'
-            : 'Tax-Inclusive'
-          : lang === 'zh'
-            ? '税前展示'
-            : 'Tax-Exclusive'
-      }`;
-    case 'commerce.payment.allowed_methods': {
+    case 'trade.checkout.currency':
+      return `${lang === 'zh' ? '报价币种' : 'Currency'} → ${String(val)}`;
+    case 'trade.tax.display_mode':
+      return `${lang === 'zh' ? '税费口径' : 'Tax Mode'} → ${String(val)}`;
+    case 'trade.fulfillment.state_machine':
+      return `${lang === 'zh' ? '履约状态机' : 'Fulfillment'} → ${String(val)}`;
+    case 'trade.refund.auto_approve_window_hours':
+      return `${lang === 'zh' ? '退款窗口' : 'Refund Window'} → ${String(val)}h`;
+    case 'marketing.promo.discount_pct':
+      return `${lang === 'zh' ? '大促折扣' : 'Discount'} → ${String(val)}%`;
+    case 'marketing.promo.funding_split':
+      return `${lang === 'zh' ? '补贴分摊' : 'Subsidy Split'} → ${String(val)}`;
+    case 'funds.payment.allowed_methods': {
       const list = Array.isArray(val) ? val.map((m) => PAYMENT_LABELS[m]?.[lang] ?? m) : [];
-      return `${lang === 'zh' ? '支付方式' : 'Payments'} → ${list.join(', ')}`;
+      return `${lang === 'zh' ? '支付轨道' : 'Rails'} → ${list.join(', ')}`;
     }
-    case 'commerce.fraud.verification_floor':
+    case 'funds.fraud.verification_floor':
       return `${lang === 'zh' ? '3DS/KYC 底线' : '3DS Floor'} → Level ${String(val)}`;
-    case 'commerce.cod.max_order_idr':
-      return `${lang === 'zh' ? 'COD 上限' : 'COD Cap'} → Rp ${Number(val).toLocaleString('en-US')}`;
-    case 'commerce.bnpl.enabled':
-      return `${lang === 'zh' ? '分期付款' : 'BNPL'} → ${val ? (lang === 'zh' ? '开启' : 'ON') : lang === 'zh' ? '关闭' : 'OFF'}`;
-    case 'commerce.refund.auto_approve_window_hours':
-      return `${lang === 'zh' ? '极速退款' : 'Refund Window'} → ${String(val)}h`;
-    case 'operations.compliance.disclosures': {
-      const items = Array.isArray(val) ? val : [];
-      const last = items[items.length - 1];
-      return `${lang === 'zh' ? '合规声明' : 'Disclosures'} → +${DISCLOSURE_LABELS[last ?? '']?.[lang] ?? last ?? items.length}`;
-    }
-    case 'growth.campaign.banner_variant':
-      return `${lang === 'zh' ? '活动横幅' : 'Promo Banner'} → ${
-        val === 'black_friday_promo'
-          ? lang === 'zh'
-            ? '黑五大促'
-            : 'Black Friday'
-          : val === 'vip_priority'
-            ? lang === 'zh'
-              ? 'VIP 尊享'
-              : 'VIP Priority'
-            : String(val)
-      }`;
-    case 'orchestration.checkout.stages':
+    case 'funds.settlement.hold_days':
+      return `${lang === 'zh' ? '资金账期' : 'Settlement Hold'} → T+${String(val)}`;
+    case 'commission.base_formula':
+      return `${lang === 'zh' ? '分佣基数' : 'Comm Base'} → ${String(val)}`;
+    case 'commission.affiliate.rate_bps':
+      return `${lang === 'zh' ? '达人佣金率' : 'Affiliate Rate'} → ${(Number(val) / 100).toFixed(1)}%`;
+    case 'commission.payout_hold_days':
+      return `${lang === 'zh' ? '打款账期' : 'Payout Hold'} → T+${String(val)}`;
+    case 'orchestration.order.stages':
       return Array.isArray(val) && val.includes('biometric_gate')
         ? lang === 'zh'
-          ? '安全门控 → +Face ID 生物验证'
-          : 'Security Step → +Face ID Gate'
-        : `${lang === 'zh' ? '流程步骤' : 'Stages'} → ${(val as string[]).length} steps`;
-    case 'presentation.locale.date_format':
-      return `${lang === 'zh' ? '收据日期' : 'Date Format'} → ${String(val)}`;
+          ? '编排顺序 → +Face ID 生物验证'
+          : 'Stages → +biometric_gate'
+        : `${lang === 'zh' ? '编排阶段' : 'Stages'} → ${(val as string[]).length} steps`;
     default:
       return `${key} → ${Array.isArray(val) ? val.join(', ') : String(val)}`;
   }
@@ -215,71 +109,81 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
     lang,
     country,
     channel,
-    userState,
-    campaignStage,
-    selectedPayMethod,
+    workbenchScenario,
+    orderGrossUsd,
     activeFault,
   } = params;
 
   const ov = UI_DICT[lang].overview;
   const baseline = getDemoScenario('baseline');
-  const faultPreset = activeFault ? getCheckoutFaultPreset(activeFault) : null;
-  const activeRules: ConfigRule[] = faultPreset ? faultPreset.rules : baseline.rules;
+  const scenarioCfg = getWorkbenchScenarioConfig(workbenchScenario);
+  const faultPreset = activeFault
+    ? getCrossDomainFaultPreset(activeFault, scenarioCfg.rules)
+    : null;
+  const activeRules: ConfigRule[] = faultPreset ? faultPreset.rules : scenarioCfg.rules;
 
-  // Always resolve the live checkout card from the real engine
-  const snap = resolveAllForContext(registry, activeRules, {
+  const runtimeCtxInput = {
     country,
     channel,
-    industry: 'retail',
-    user_state: userState,
-    campaign_stage: campaignStage,
-  });
+    industry: 'retail' as const,
+    user_state: 'anonymous' as const,
+    campaign_stage: scenarioCfg.campaignStage,
+  };
+
+  const pipeline = evaluateDomainPipeline(
+    registry,
+    activeRules,
+    runtimeCtxInput,
+    orderGrossUsd,
+  );
+  const snap = resolveAllForContext(registry, activeRules, runtimeCtxInput);
 
   // Compute CI PR Gate diagnostics & blast radius when fault is active
-  const faultLint = faultPreset ? lintConfiguration(registry, faultPreset.rules) : null;
+  const faultLint = faultPreset
+    ? lintConfiguration(registry, faultPreset.rules, { orderGrossUsd })
+    : null;
   const faultDiff = faultPreset
     ? computeBlastRadiusDiff(registry, baseline.rules, faultPreset.rules)
     : null;
 
-  const currency = String(snap.by_key['commerce.checkout.currency']?.value ?? 'USD');
-  const taxMode = String(snap.by_key['commerce.tax.display_mode']?.value ?? 'tax_exclusive');
-  const paymentCell = snap.by_key['commerce.payment.allowed_methods']!;
-  const paymentMethods = Array.isArray(paymentCell.value) ? paymentCell.value : ['card'];
-  const effectivePayMethod = paymentMethods.includes(selectedPayMethod)
-    ? selectedPayMethod
-    : (paymentMethods[0] ?? 'card');
-  const fraudCell = snap.by_key['commerce.fraud.verification_floor']!;
-  const fraudLevel = Number(fraudCell.value ?? 2);
-  const bnplEnabled = Boolean(snap.by_key['commerce.bnpl.enabled']?.value);
-  const refundHours = Number(snap.by_key['commerce.refund.auto_approve_window_hours']?.value ?? 12);
-  const codLimit = Number(snap.by_key['commerce.cod.max_order_idr']?.value ?? 1500000);
-  const bannerVariant = String(snap.by_key['growth.campaign.banner_variant']?.value ?? 'evergreen_standard');
-  const disclosures = Array.isArray(snap.by_key['operations.compliance.disclosures']?.value)
-    ? (snap.by_key['operations.compliance.disclosures']!.value as string[])
-    : [];
-  const dateFormat = String(snap.by_key['presentation.locale.date_format']?.value ?? 'YYYY-MM-DD');
-  const stages = Array.isArray(snap.by_key['orchestration.checkout.stages']?.value)
-    ? (snap.by_key['orchestration.checkout.stages']!.value as string[])
-    : [];
-  const hasBiometric = stages.includes('biometric_gate');
+  const { trade, marketing, funds, commission } = pipeline;
+  const hasAnyViolation = !pipeline.healthy || Boolean(faultLint && !faultLint.passed);
+  const faultedDomains = new Set<string>(faultPreset?.affectedDomains ?? []);
+  for (const iss of pipeline.issues) {
+    for (const d of iss.domains) faultedDomains.add(d);
+  }
+  if (faultLint) {
+    for (const diag of faultLint.diagnostics) {
+      if (diag.severity === 'error') faultedDomains.add(diag.domain);
+    }
+  }
 
-  const pricing = formatPriceSample(country, currency, taxMode, lang);
-  const payLabel = PAYMENT_LABELS[effectivePayMethod]?.[lang] ?? effectivePayMethod;
-  const formattedDate = dateFormat === 'YYYY年MM月DD日' ? '2026年12月17日' : '2026-12-17';
+  // Unit economics margin status
+  const payoutBeforeSettlement = pipeline.issues.some(
+    (i) => i.code === 'DCE_PAYOUT_BEFORE_SETTLEMENT',
+  );
+  const marginAtRisk =
+    commission.platform_net_margin_pct < 5 ||
+    payoutBeforeSettlement ||
+    !pipeline.healthy ||
+    Boolean(faultLint && !faultLint.passed);
+  const clampedMarginBarPct = Math.max(4, Math.min(100, Math.round(commission.platform_net_margin_pct)));
 
-  // Build 4-layer "Why did this win?" trace from real engine merge_trace across checkout keys
+  // Build 4-layer "Why did this win?" waterfall trace from real engine merge_trace
   const traceKeys = [
-    'commerce.checkout.currency',
-    'commerce.tax.display_mode',
-    'commerce.payment.allowed_methods',
-    'commerce.fraud.verification_floor',
-    'commerce.cod.max_order_idr',
-    'commerce.bnpl.enabled',
-    'commerce.refund.auto_approve_window_hours',
-    'operations.compliance.disclosures',
-    'growth.campaign.banner_variant',
-    'orchestration.checkout.stages',
-    'presentation.locale.date_format',
+    'trade.checkout.currency',
+    'trade.tax.display_mode',
+    'trade.fulfillment.state_machine',
+    'trade.refund.auto_approve_window_hours',
+    'marketing.promo.discount_pct',
+    'marketing.promo.funding_split',
+    'funds.payment.allowed_methods',
+    'funds.fraud.verification_floor',
+    'funds.settlement.hold_days',
+    'commission.base_formula',
+    'commission.affiliate.rate_bps',
+    'commission.payout_hold_days',
+    'orchestration.order.stages',
   ];
 
   const layerItems: [string[], string[], string[], string[]] = [[], [], [], []];
@@ -288,19 +192,22 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
     if (!cell) continue;
     for (const step of cell.sourceProvenance.merge_trace) {
       if (step.action === 'unchanged') continue;
-      // Facet overrides (vip / flash_sale) go into column 4 ("Temp Override")
       const hasFacet = step.scope_label.includes('[user=') || step.scope_label.includes('[stage=');
       if (hasFacet) {
         layerItems[3].push(formatTraceStepValue(key, step.resulting_value, lang));
       } else if (step.scope_level === 'default' || step.scope_level === 'global') {
         if (
-          key === 'commerce.checkout.currency' ||
-          key === 'commerce.fraud.verification_floor' ||
-          key === 'commerce.payment.allowed_methods'
+          key === 'trade.checkout.currency' ||
+          key === 'funds.fraud.verification_floor' ||
+          key === 'funds.payment.allowed_methods' ||
+          key === 'commission.base_formula' ||
+          key === 'commission.payout_hold_days'
         ) {
-          if (step.scope_level === 'default' && key === 'commerce.checkout.currency') {
+          if (step.scope_level === 'default' && key === 'trade.checkout.currency') {
             layerItems[0].push(formatTraceStepValue(key, step.resulting_value, lang));
           } else if (step.scope_level === 'global') {
+            layerItems[0].push(formatTraceStepValue(key, step.resulting_value, lang));
+          } else if (step.scope_level === 'default' && (key === 'commission.base_formula' || key === 'commission.payout_hold_days')) {
             layerItems[0].push(formatTraceStepValue(key, step.resulting_value, lang));
           }
         }
@@ -312,7 +219,6 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
     }
   }
 
-  // Deduplicate keeping last/most specific within each column
   const dedupCol = (items: string[]): string[] => Array.from(new Set(items)).slice(0, 5);
   const waterfallCols = [
     {
@@ -332,19 +238,12 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
     },
     {
       title: ov.traceLayerLabels[3],
-      scope:
-        campaignStage === 'flash_sale' && userState === 'vip'
-          ? 'VIP + Black Friday'
-          : campaignStage === 'flash_sale'
-            ? 'Black Friday'
-            : userState === 'vip'
-              ? 'VIP'
-              : 'baseline',
+      scope: ov.scenarioLabels[workbenchScenario],
       items: dedupCol(layerItems[3]),
     },
   ];
 
-  const sdkSnippet = `const cfg = resolveConfig({ country: '${country}', channel: '${channel === 'app' ? 'ios' : 'web'}', tier: '${userState === 'vip' ? 'vip' : 'standard'}'${campaignStage === 'flash_sale' ? ", promo: 'black_friday'" : ''} });`;
+  const sdkSnippet = `const out = evaluateDomainPipeline(registry, rules, { country: '${country}', channel: '${channel}', campaign_stage: '${scenarioCfg.campaignStage}' }, ${orderGrossUsd});`;
 
   // Render inline CI PR Gate Alert if a fault is active
   let prAlertHtml = '';
@@ -353,20 +252,22 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
     const primaryErr = errors[0];
     const locErr = primaryErr ? localizeDiagnostic(primaryErr, lang) : null;
     const pct = Math.round((faultDiff.changed_cells / faultDiff.total_cells) * 100);
-    const marketsStr = faultDiff.affected_markets.join(', ') || faultPreset.targetCountry;
+    const marketsStr = faultDiff.affected_markets.join(', ') || (faultPreset.targetCountry ?? 'GLOBAL');
 
     prAlertHtml = `
       <div class="pr-gate-alert" role="alert" id="sandbox-pr-alert">
         <div class="pr-gate-alert-head">
           <span class="pr-gate-badge">⛔ ${esc(ov.prAlertBlocked)}</span>
           <div class="pr-gate-codes">
-            ${errors.map((e) => `<code class="pr-err-code">${esc(e.code)}</code>`).join('')}
+            ${Array.from(new Set(errors.map((e) => e.code)))
+              .map((code) => `<code class="pr-err-code">${esc(code)}</code>`)
+              .join('')}
           </div>
         </div>
         <div class="pr-gate-alert-body">
           <div class="pr-gate-row">
             <strong>${esc(ov.prAlertInvariantLabel)}:</strong>
-            <span>${esc(locErr?.message ?? primaryErr?.message ?? 'Guardrail violation')}</span>
+            <span>${esc(locErr?.message ?? primaryErr?.message ?? 'Cross-domain coupling guardrail violation')}</span>
           </div>
           <div class="pr-gate-row">
             <strong>${esc(ov.prAlertBlastLabel)}:</strong>
@@ -381,27 +282,95 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
   }
 
   const countriesList: Array<Exclude<CountryCode, 'GLOBAL'>> = ['US', 'UK', 'JP', 'SG', 'ID'];
-  const faultIds: CheckoutFaultId[] = ['skip_3ds_uk', 'hide_tax_jp', 'raise_cod_id'];
+  const scenarioList: WorkbenchScenarioId[] = [
+    'standard_order',
+    'holiday_promo_affiliate',
+    'cod_high_risk',
+  ];
+  const grossList: Array<100 | 250 | 500> = [100, 250, 500];
+  const faultIds: CrossDomainFaultId[] = [
+    'marketing_writes_funds',
+    'double_bleed',
+    'payout_before_settlement',
+    'clawback_and_3ds_bypass',
+  ];
 
-  const fraudText =
-    fraudLevel >= 3
-      ? lang === 'zh'
-        ? `🔒 强制 EMV 3DS 2.0 认证 (底线等级 ${fraudLevel})`
-        : `🔒 EMV 3DS 2.0 Mandatory (Floor ${fraudLevel})`
-      : lang === 'zh'
-        ? `🛡️ 标准 3DS / SCA 验证 (底线等级 ${fraudLevel})`
-        : `🛡️ 3DS / SCA Verified (Floor ${fraudLevel})`;
-
-  const promoBannerText =
-    bannerVariant === 'black_friday_promo'
-      ? lang === 'zh'
-        ? '🔥 黑五大促生效中 · 全场支持免息分期 (3DS 风控不降级)'
-        : '🔥 Black Friday Promo Active · 0% BNPL Enabled (3DS Floor Preserved)'
-      : bannerVariant === 'vip_priority'
-        ? lang === 'zh'
-          ? '★ VIP 会员通道 · 72 小时极速自助退款'
-          : '★ VIP Priority Checkout · 72h Instant Refund Window'
-        : null;
+  const domainCardsData = [
+    {
+      id: 'trade' as const,
+      meta: ov.domainCards.trade,
+      isFault: faultedDomains.has('trade'),
+      metrics: [
+        [lang === 'zh' ? '报价 / 币种' : 'Quote / Currency', `${fmtUsdCents(trade.gross_list_cents)} (${trade.currency})`],
+        [
+          lang === 'zh' ? '税费口径' : 'Tax Basis',
+          `${trade.tax_mode} · ${(trade.tax_rate_bps / 100).toFixed(2)}% (${fmtUsdCents(trade.tax_cents)})`,
+        ],
+        [lang === 'zh' ? '履约状态机' : 'Fulfillment SM', trade.fulfillment_state_machine],
+        [
+          lang === 'zh' ? '退款窗 / COD上限' : 'Refund / COD Cap',
+          `${trade.refund_auto_approve_window_hours}h · $${trade.cod_max_order_usd}`,
+        ],
+      ],
+    },
+    {
+      id: 'marketing' as const,
+      meta: ov.domainCards.marketing,
+      isFault: faultedDomains.has('marketing'),
+      metrics: [
+        [
+          lang === 'zh' ? '折扣 / 客户实付' : 'Discount / Payable',
+          `${marketing.discount_pct}% (-${fmtUsdCents(marketing.customer_discount_cents)}) → ${fmtUsdCents(marketing.customer_payable_cents)}`,
+        ],
+        [lang === 'zh' ? '补贴分摊' : 'Subsidy Split', marketing.funding_split],
+        [
+          lang === 'zh' ? '平台 / 商家出资' : 'Plat / Merch Cost',
+          `${fmtUsdCents(marketing.platform_subsidy_cents)} / ${fmtUsdCents(marketing.merchant_subsidy_cents)}`,
+        ],
+        [lang === 'zh' ? '活动横幅' : 'Campaign Variant', marketing.campaign_variant],
+      ],
+    },
+    {
+      id: 'funds' as const,
+      meta: ov.domainCards.funds,
+      isFault: faultedDomains.has('funds'),
+      metrics: [
+        [
+          lang === 'zh' ? '可用支付通道' : 'Payment Rails',
+          funds.allowed_methods.map((m) => PAYMENT_LABELS[m]?.[lang] ?? m).join(', '),
+        ],
+        [
+          lang === 'zh' ? '3DS/KYC 底线' : '3DS/KYC Floor',
+          `Level ${funds.verification_floor}${funds.verification_locked ? (lang === 'zh' ? ' (底线已锁定)' : ' (Locked)') : ''}`,
+        ],
+        [
+          lang === 'zh' ? '通道费 / 账期' : 'PSP Fee / Hold',
+          `${(funds.payment_fee_bps / 100).toFixed(2)}% (${fmtUsdCents(funds.processing_fee_cents)}) · T+${funds.settlement_hold_days}`,
+        ],
+        [lang === 'zh' ? '净入账现金' : 'Net Settled Cash', fmtUsdCents(funds.net_settled_cash_cents)],
+      ],
+    },
+    {
+      id: 'commission' as const,
+      meta: ov.domainCards.commission,
+      isFault: faultedDomains.has('commission'),
+      metrics: [
+        [lang === 'zh' ? '分佣基数公式' : 'Base Formula', `${commission.base_formula} (${fmtUsdCents(commission.commission_basis_cents)})`],
+        [
+          lang === 'zh' ? '达人佣金' : 'Creator Payout',
+          `${(commission.affiliate_rate_bps / 100).toFixed(1)}% = ${fmtUsdCents(commission.creator_commission_cents)}`,
+        ],
+        [
+          lang === 'zh' ? '打款账期 / 触发' : 'Hold / Trigger',
+          `T+${commission.payout_hold_days} · ${commission.payout_trigger}`,
+        ],
+        [
+          lang === 'zh' ? '退款追回' : 'Refund Clawback',
+          commission.clawback_on_refund ? (lang === 'zh' ? 'ON (已开启)' : 'ON (Protected)') : (lang === 'zh' ? 'OFF (裸奔风险)' : 'OFF (Exposed)'),
+        ],
+      ],
+    },
+  ];
 
   return `
   <section class="hook-strip" id="overview-hero">
@@ -410,8 +379,8 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
     <div class="hook-meta">${esc(ov.hookMeta)}</div>
   </section>
 
-  <div class="workbench-grid">
-    <!-- Left Column: Controls + Try Breaking Production -->
+  <div class="workbench-grid workbench-4domain-grid">
+    <!-- Left Column: Controls + 4 Cross-Domain Fault Triggers -->
     <div class="workbench-left">
       <section class="panel sandbox-controls-panel">
         <div class="panel-header">
@@ -443,20 +412,28 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
           </div>
 
           <div class="sandbox-control-block">
-            <div class="control-label-row">${esc(ov.customerLabel)}</div>
+            <div class="control-label-row">${esc(ov.orderGrossLabel)}</div>
             <div class="pill-group">
-              <button class="pill-btn ${userState !== 'vip' ? 'active' : ''}" data-sandbox-tier="anonymous">${esc(ov.tierStandard)}</button>
-              <button class="pill-btn ${userState === 'vip' ? 'active' : ''}" data-sandbox-tier="vip">★ ${esc(ov.tierVip)}</button>
+              ${grossList
+                .map(
+                  (amt) =>
+                    `<button class="pill-btn ${orderGrossUsd === amt ? 'active' : ''}" data-sandbox-gross="${amt}">$${amt}</button>`,
+                )
+                .join('')}
             </div>
           </div>
         </div>
 
         <div class="sandbox-control-block">
-          <div class="control-label-row">${esc(ov.promoLabel)}</div>
-          <label class="promo-switch-row ${campaignStage === 'flash_sale' ? 'active' : ''}">
-            <input type="checkbox" data-sandbox-promo="toggle" ${campaignStage === 'flash_sale' ? 'checked' : ''}>
-            <span>🔥 ${esc(ov.promoSwitch)}</span>
-          </label>
+          <div class="control-label-row">${esc(ov.scenarioLabel)}</div>
+          <div class="pill-group">
+            ${scenarioList
+              .map(
+                (sid) =>
+                  `<button class="pill-btn ${workbenchScenario === sid ? 'active' : ''}" data-sandbox-scenario="${sid}">${esc(ov.scenarioLabels[sid])}</button>`,
+              )
+              .join('')}
+          </div>
         </div>
       </section>
 
@@ -489,124 +466,111 @@ export function renderOverviewTab(params: OverviewRenderParams): string {
       </section>
     </div>
 
-    <!-- Right Column: Live Mini Checkout Card -->
+    <!-- Right/Main Column: 4-Domain Immutable Pipeline Strip + Live Unit Economics Bar -->
     <div class="workbench-right">
-      <section class="panel checkout-preview-panel">
+      <section class="panel pipeline-panel ${hasAnyViolation ? 'pipeline-has-fault' : ''}">
         <div class="checkout-preview-top">
           <div>
-            <h2>${esc(ov.checkoutCardTitle)}</h2>
-            <p class="muted">${esc(ov.checkoutCardSub)}</p>
+            <h2>${esc(ov.pipelineTitle)}</h2>
+            <p class="muted">${esc(ov.pipelineSubtitle)}</p>
           </div>
-          <span class="checkout-context-pill mono">
-            ${COUNTRY_META[country].flag} ${country} · ${channel === 'app' ? 'iOS App' : 'Web'} · ${userState === 'vip' ? 'VIP' : 'Std'}
+          <span class="pipeline-status-pill ${hasAnyViolation ? 'status-bad' : 'status-ok'}">
+            ${hasAnyViolation ? `⛔ ${esc(ov.pipelineBlockedBadge)}` : `✓ ${esc(ov.pipelineHealthyBadge)}`}
           </span>
         </div>
 
         ${
           faultPreset
-            ? `<div class="checkout-guard-banner">🛡️ ${esc(ov.checkoutBlockedPreviewWarn)}</div>`
+            ? `<div class="checkout-guard-banner">🛡️ ${esc(ov.pipelineBlockedWarn)}</div>`
             : ''
         }
 
-        <div class="mini-checkout-card">
-          ${
-            promoBannerText
-              ? `<div class="checkout-promo-strip">${esc(promoBannerText)}</div>`
-              : ''
-          }
+        <div class="pipeline-4col" id="pipeline-4col">
+          ${domainCardsData
+            .map(
+              (card, idx) => `
+              <div class="domain-pipe-card domain-card-${card.id} ${card.isFault ? 'domain-card-fault' : ''}">
+                <div class="domain-pipe-head">
+                  <span class="domain-pipe-title">${esc(card.meta.title)}</span>
+                  <span class="domain-pipe-badge mono">${card.id.toUpperCase()}</span>
+                </div>
+                <dl class="domain-facts-list">
+                  ${card.metrics
+                    .map(
+                      ([k, v]) => `
+                      <div class="domain-fact-row">
+                        <dt>${esc(k)}</dt>
+                        <dd class="mono">${esc(v)}</dd>
+                      </div>`,
+                    )
+                    .join('')}
+                </dl>
+                <div class="domain-boundary-box">
+                  <div><strong class="bnd-owns">${esc(ov.ownsLabel)}:</strong> ${esc(card.meta.owns)}</div>
+                  <div><strong class="bnd-reads">${esc(ov.readsLabel)}:</strong> ${esc(card.meta.reads)}</div>
+                  <div><strong class="bnd-forbid">${esc(ov.forbiddenLabel)}:</strong> ${esc(card.meta.forbidden)}</div>
+                </div>
+                ${idx < 3 ? '<span class="pipe-arrow" aria-hidden="true">→</span>' : ''}
+              </div>`,
+            )
+            .join('')}
+        </div>
 
-          <div class="checkout-item-row">
-            <div>
-              <div class="checkout-item-title">${esc(ov.checkoutItemName)}</div>
-              <div class="checkout-item-sku mono">${esc(ov.checkoutItemSku)}</div>
-            </div>
-            <div class="checkout-currency-tag mono">${esc(currency)}</div>
+        <!-- Live Platform Unit Economics / Net Margin Bar -->
+        <div class="unit-econ-box ${marginAtRisk ? 'unit-econ-red' : 'unit-econ-green'}" id="unit-economics-bar">
+          <div class="unit-econ-head">
+            <span class="unit-econ-title">${esc(ov.unitEconTitle)}</span>
+            <span class="unit-econ-pill mono">
+              ${marginAtRisk ? `⚠ ${esc(ov.unitEconCritical)}` : `✓ ${esc(ov.unitEconHealthy)}`}
+            </span>
           </div>
-
-          <div class="checkout-totals">
-            <div class="checkout-line">
-              <span>${esc(ov.checkoutSubtotalLabel)}</span>
-              <span class="mono">${esc(pricing.subtotal)}</span>
-            </div>
-            <div class="checkout-line">
-              <span>
-                ${esc(ov.checkoutTaxLabel)}
-                <span class="tax-mode-pill ${faultPreset?.id === 'hide_tax_jp' && country === 'JP' ? 'tax-warn' : ''}">${esc(pricing.taxBadge)}</span>
-              </span>
-              <span class="mono muted">${esc(pricing.taxLine)}</span>
-            </div>
-            <div class="checkout-line checkout-total-row">
-              <strong>${esc(ov.checkoutTotalLabel)}</strong>
-              <strong class="mono checkout-total-val">${esc(pricing.total)}</strong>
-            </div>
+          <div class="unit-econ-equation mono">
+            <span>${esc(ov.unitEconNetCash)} <strong>${fmtUsdCents(funds.net_settled_cash_cents)}</strong></span>
+            <span>− ${esc(ov.unitEconTax)} <strong>${fmtUsdCents(funds.tax_remittance_cents)}</strong></span>
+            <span>− ${esc(ov.unitEconFee)} <strong>${fmtUsdCents(funds.processing_fee_cents)}</strong></span>
+            <span>− ${esc(ov.unitEconPlatformSub)} <strong>${fmtUsdCents(marketing.platform_subsidy_cents)}</strong></span>
+            <span>− ${esc(ov.unitEconCreatorComm)} <strong>${fmtUsdCents(commission.creator_commission_cents)}</strong></span>
+            <span class="unit-econ-eq-result">= ${esc(ov.unitEconMargin)} <strong>${fmtUsdCents(commission.platform_net_margin_cents)} (${commission.platform_net_margin_pct.toFixed(2)}%)</strong></span>
           </div>
-
-          <div class="checkout-section">
-            <div class="checkout-section-head">
-              <span>${esc(ov.checkoutPayMethodsLabel)}</span>
-              ${
-                bnplEnabled
-                  ? `<span class="bnpl-pill">✓ ${esc(ov.checkoutBnplBadge)}</span>`
-                  : ''
-              }
-            </div>
-            <div class="pay-method-pills">
-              ${paymentMethods
-                .map((m) => {
-                  const meta = PAYMENT_LABELS[m] ?? { en: m, zh: m, icon: '💳' };
-                  const isSel = effectivePayMethod === m;
-                  return `<button class="pay-method-pill ${isSel ? 'selected' : ''}" data-select-pay-method="${esc(m)}">${meta.icon} ${esc(meta[lang])}</button>`;
-                })
-                .join('')}
-            </div>
-            ${
-              country === 'ID' && paymentMethods.includes('cod')
-                ? `<div class="cod-note ${faultPreset?.id === 'raise_cod_id' ? 'cod-warn' : ''}">
-                    ${esc(ov.checkoutCodLimitNote(`Rp ${codLimit.toLocaleString('en-US')}`))}
-                  </div>`
-                : ''
-            }
-          </div>
-
-          <div class="checkout-section">
-            <div class="checkout-section-head">
-              <span>${esc(ov.checkoutFraudBadgeLabel)}</span>
-              <span class="mono muted">${esc(ov.checkoutRefundLabel(refundHours))}</span>
-            </div>
-            <div class="security-badges">
-              <span class="security-badge ${fraudCell.sourceProvenance.lock_reason ? 'security-clamped' : ''}">${esc(fraudText)}</span>
-              ${hasBiometric ? `<span class="security-badge bio">🔐 ${esc(ov.checkoutBiometricBadge)}</span>` : ''}
-            </div>
-          </div>
-
-          <button class="checkout-pay-cta" type="button" data-action="noop-pay-preview">
-            ${esc(ov.checkoutPayCta(pricing.total, payLabel))}
-          </button>
-
-          <div class="checkout-receipt-footer">
-            <div class="receipt-footer-title">
-              <span>${esc(ov.checkoutReceiptFooterTitle)}</span>
-              <span class="mono">${esc(formattedDate)}</span>
-            </div>
-            <div class="receipt-disclosures">
-              ${disclosures
-                .map((d) => `<span class="disclosure-chip">${esc(DISCLOSURE_LABELS[d]?.[lang] ?? d)}</span>`)
-                .join('')}
-            </div>
+          <div class="margin-bar-track" aria-label="Platform net margin percentage">
+            <div class="margin-bar-fill" style="width: ${clampedMarginBarPct}%"></div>
           </div>
         </div>
       </section>
     </div>
   </div>
 
-  <!-- Clean Bottom Trace: Why did this win? -->
+  <!-- Bottom Section: Domain Ownership Matrix + 4-Layer Config Waterfall + 1-Line SDK -->
   <section class="panel trace-panel" id="why-did-this-win">
     <div class="panel-header">
       <div>
-        <h2>${esc(ov.traceTitle)}</h2>
-        <p class="muted">${esc(ov.traceSubtitle)}</p>
+        <h2>${esc(ov.ownershipTitle)}</h2>
+        <p class="muted">${esc(ov.ownershipSubtitle)}</p>
       </div>
       <button class="btn btn-indigo-outline" data-action="open-sandbox-in-explorer">${esc(ov.traceInspectMatrixBtn)}</button>
+    </div>
+
+    <div class="table-wrap ownership-matrix-wrap">
+      <table class="config-table ownership-table">
+        <thead>
+          <tr>
+            ${ov.ownershipCols.map((c) => `<th>${esc(c)}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${ov.ownershipRows
+            .map(
+              (row) => `
+              <tr>
+                <td><span class="badge domain-${row.domainKey}">${esc(row.badge)}</span></td>
+                <td>${esc(row.owns)}</td>
+                <td class="mono">${esc(row.reads)}</td>
+                <td class="muted">${esc(row.forbidden)}</td>
+              </tr>`,
+            )
+            .join('')}
+        </tbody>
+      </table>
     </div>
 
     <div class="sdk-call-bar">

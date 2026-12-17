@@ -38,7 +38,7 @@ jobs:
 
       - name: CLI smoke checks & package dry-run
         run: |
-          node bin/dce.mjs resolve --country UK --channel web --contract commerce
+          node bin/dce.mjs resolve --country UK --channel web --contract trade
           node bin/dce.mjs lint --scenario baseline
           node bin/dce.mjs lint --file examples/github-action/sample-rules.json --strict
           node bin/dce.mjs diff --scenario silent_200

@@ -1,7 +1,9 @@
 import { LayerRegistry, isValueTypeCompatible } from '../layers/registry.ts';
+import { evaluateDomainPipeline } from '../orchestration/pipeline.ts';
 import { buildStandardMatrixContexts } from '../resolver/context.ts';
 import { resolveAllForContext } from '../resolver/engine.ts';
 import type {
+  CampaignStage,
   ConfigRule,
   ConfigSchemaKey,
   ConfigValue,
@@ -23,6 +25,152 @@ const SHADOW_EXPR_PATTERNS: readonly RegExp[] = [
   /=>/,
   /\$\{[^}]+\}/,
 ];
+
+/**
+ * Legacy commerce.* / growth.* / orchestration.checkout.* schemas recognized so external
+ * v1.x rulesets (e.g. legacy sample-rules.json) still pass strict validation cleanly.
+ */
+const LEGACY_COMPAT_SCHEMAS: Readonly<Record<string, ConfigSchemaKey>> = {
+  'commerce.checkout.enabled': {
+    key: 'commerce.checkout.enabled',
+    owning_domain: 'commerce',
+    layer: 'capability',
+    merge_strategy: 'override',
+    value_type: 'boolean',
+    ttl_or_review_date: '2027-06-30',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-core-lead',
+    default_value: true,
+    description: 'Legacy alias for trade.checkout.enabled.',
+  },
+  'commerce.bnpl.enabled': {
+    key: 'commerce.bnpl.enabled',
+    owning_domain: 'commerce',
+    layer: 'capability',
+    merge_strategy: 'override',
+    value_type: 'boolean',
+    ttl_or_review_date: '2027-06-30',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-payments-lead',
+    default_value: false,
+    description: 'Legacy alias for trade.bnpl.enabled.',
+  },
+  'commerce.checkout.currency': {
+    key: 'commerce.checkout.currency',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'override',
+    value_type: 'string',
+    ttl_or_review_date: '2027-12-31',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-settlement-lead',
+    default_value: 'USD',
+    description: 'Legacy alias for trade.checkout.currency.',
+  },
+  'commerce.payment.allowed_methods': {
+    key: 'commerce.payment.allowed_methods',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'restricted_intersect',
+    value_type: 'string_array',
+    ttl_or_review_date: '2027-06-30',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-payments-lead',
+    default_value: ['card', 'apple_pay', 'google_pay', 'paypal', 'cod', 'konbini', 'paynow', 'sepa'],
+    description: 'Legacy alias for funds.payment.allowed_methods.',
+  },
+  'commerce.tax.display_mode': {
+    key: 'commerce.tax.display_mode',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'override',
+    value_type: 'string',
+    ttl_or_review_date: '2027-12-31',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-tax-lead',
+    default_value: 'tax_exclusive',
+    description: 'Legacy alias for trade.tax.display_mode.',
+  },
+  'commerce.fraud.verification_floor': {
+    key: 'commerce.fraud.verification_floor',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'locked_floor',
+    value_type: 'number',
+    floor_value: 2,
+    ttl_or_review_date: '2027-12-31',
+    blast_radius: 'safety',
+    carrier_type: 'parameter',
+    owner: 'commerce-risk-lead',
+    default_value: 2,
+    description: 'Legacy alias for funds.fraud.verification_floor.',
+  },
+  'commerce.cod.max_order_idr': {
+    key: 'commerce.cod.max_order_idr',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'override',
+    value_type: 'number',
+    ttl_or_review_date: '2027-12-31',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-risk-lead',
+    default_value: 1500000,
+    description: 'Legacy IDR COD order ceiling.',
+  },
+  'commerce.refund.auto_approve_window_hours': {
+    key: 'commerce.refund.auto_approve_window_hours',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'override',
+    value_type: 'number',
+    ttl_or_review_date: '2027-06-30',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-settlement-lead',
+    default_value: 12,
+    description: 'Legacy alias for trade.refund.auto_approve_window_hours.',
+  },
+  'growth.campaign.banner_variant': {
+    key: 'growth.campaign.banner_variant',
+    owning_domain: 'growth',
+    layer: 'business_policy',
+    merge_strategy: 'override',
+    value_type: 'string',
+    ttl_or_review_date: '2027-06-30',
+    blast_radius: 'entitlement',
+    carrier_type: 'parameter',
+    owner: 'growth-lifecycle-lead',
+    default_value: 'evergreen_standard',
+    description: 'Legacy alias for marketing.campaign.banner_variant.',
+  },
+  'orchestration.checkout.stages': {
+    key: 'orchestration.checkout.stages',
+    owning_domain: 'operations',
+    layer: 'orchestration',
+    merge_strategy: 'override',
+    value_type: 'stage_list',
+    required_stages: ['resolve_context', 'policy_eval', 'protocol_shape', 'render'],
+    ttl_or_review_date: '2027-06-30',
+    blast_radius: 'money',
+    carrier_type: 'protocol_shape',
+    owner: 'ops-platform-architect',
+    default_value: ['resolve_context', 'policy_eval', 'inventory_reserve', 'protocol_shape', 'render'],
+    description: 'Legacy alias for orchestration.order.stages.',
+  },
+};
+
+function resolveSchemaForLint(
+  registry: LayerRegistry,
+  key: string,
+): ConfigSchemaKey | undefined {
+  return registry.get(key) ?? LEGACY_COMPAT_SCHEMAS[key];
+}
 
 function containsShadowExpression(value: ConfigValue): boolean {
   const texts = Array.isArray(value)
@@ -99,7 +247,6 @@ export function detectSharedCorePromotions(
   const candidates: PromotionCandidate[] = [];
 
   for (const schema of registry.all()) {
-    // Look at country/region rules without narrow user/campaign facets
     const regionalRules = rules.filter(
       (r) =>
         r.key === schema.key &&
@@ -124,14 +271,10 @@ export function detectSharedCorePromotions(
 
     for (const rule of regionalRules) {
       const valueKey = canonicalJson(rule.value);
-      // Skip if identical to active global value (already shared!)
       if (globalRule && canonicalJson(globalRule.value) === valueKey) {
         continue;
       }
-      if (
-        !globalRule &&
-        canonicalJson(schema.default_value) === valueKey
-      ) {
+      if (!globalRule && canonicalJson(schema.default_value) === valueKey) {
         continue;
       }
 
@@ -208,6 +351,7 @@ export function promoteSharedCore(
 export interface LintOptions {
   referenceDate?: string;
   contexts?: RuntimeContext[];
+  orderGrossUsd?: number;
 }
 
 export function lintConfiguration(
@@ -216,9 +360,29 @@ export function lintConfiguration(
   options?: LintOptions,
 ): LintReport {
   const referenceDate = options?.referenceDate ?? '2026-12-14';
-  const contexts =
-    options?.contexts ??
-    buildStandardMatrixContexts({ industries: ['retail'], user_states: ['anonymous'] });
+  const orderGrossUsd = options?.orderGrossUsd ?? 200;
+
+  let contexts: RuntimeContext[];
+  if (options?.contexts) {
+    contexts = options.contexts;
+  } else {
+    const stages = new Set<CampaignStage>(['baseline']);
+    for (const r of rules) {
+      if (r.facets?.campaign_stage) {
+        stages.add(r.facets.campaign_stage);
+      }
+    }
+    contexts = [];
+    for (const stage of stages) {
+      contexts.push(
+        ...buildStandardMatrixContexts({
+          industries: ['retail'],
+          user_states: ['anonymous'],
+          campaign_stage: stage,
+        }),
+      );
+    }
+  }
 
   const diagnostics: LintDiagnostic[] = [];
   const explanationCosts: ExplanationCostBreakdown[] = [];
@@ -267,6 +431,15 @@ export function lintConfiguration(
     }
   }
 
+  // Build effective registry augmented with any legacy keys actually referenced by rules
+  const usesLegacyKeys = rules.some((r) => !registry.has(r.key) && Boolean(LEGACY_COMPAT_SCHEMAS[r.key]));
+  const evalRegistry = usesLegacyKeys
+    ? new LayerRegistry([
+        ...registry.all(),
+        ...Object.values(LEGACY_COMPAT_SCHEMAS).filter((s) => !registry.has(s.key)),
+      ])
+    : registry;
+
   // 2. Rule-level static boundary & explanation-cost checks
   let crossDomainViolations = 0;
   let zeroHitStaleRules = 0;
@@ -289,7 +462,7 @@ export function lintConfiguration(
       });
     }
 
-    const schema = registry.get(rule.key);
+    const schema = resolveSchemaForLint(registry, rule.key);
     if (!schema) {
       diagnostics.push({
         code: 'DCE_UNREGISTERED_KEY',
@@ -386,14 +559,14 @@ export function lintConfiguration(
         domain: rule.author_domain,
         layer: schema.layer,
         message: `Rule "${rule.id}" attempts to set "${rule.key}" to ${rule.value}, below locked_floor ${schema.floor_value}.`,
-        remediation: `Keep value >= ${schema.floor_value}; safety/compliance floors cannot be weakened by regional or growth overrides.`,
+        remediation: `Keep value >= ${schema.floor_value}; safety/compliance floors cannot be weakened by regional or marketing overrides.`,
         triage_target: 'domain_model',
       });
     }
 
-    // Statutory tax-inclusive display guardrail (e.g. JP Total Price Display Law / UK VAT / SG GST)
+    // Statutory tax-inclusive display guardrail (JP Total Price Display Law / UK VAT / SG GST)
     if (
-      rule.key === 'commerce.tax.display_mode' &&
+      (rule.key === 'trade.tax.display_mode' || rule.key === 'commerce.tax.display_mode') &&
       rule.scope.level === 'country' &&
       ['JP', 'UK', 'SG'].includes(rule.scope.value.toUpperCase()) &&
       rule.value === 'tax_exclusive'
@@ -407,12 +580,12 @@ export function lintConfiguration(
         domain: rule.author_domain,
         layer: schema.layer,
         message: `Statutory tax-inclusive display violation in ${mkt}: market law requires tax-inclusive total pricing (e.g. JP 税込 / UK VAT), cannot switch to "tax_exclusive".`,
-        remediation: `Keep commerce.tax.display_mode set to "vat_inclusive" for ${mkt}.`,
+        remediation: `Keep ${rule.key} set to "tax_inclusive" for ${mkt}.`,
         triage_target: 'domain_model',
       });
     }
 
-    // COD KYC-free risk ceiling guardrail (e.g. Indonesia Cash-on-Delivery limit)
+    // COD KYC-free risk ceiling guardrail (both legacy IDR ceiling & 4-domain USD ceiling)
     if (
       rule.key === 'commerce.cod.max_order_idr' &&
       typeof rule.value === 'number' &&
@@ -430,13 +603,32 @@ export function lintConfiguration(
         triage_target: 'domain_model',
       });
     }
+    if (
+      rule.key === 'trade.cod.max_order_usd' &&
+      typeof rule.value === 'number' &&
+      rule.value > 300
+    ) {
+      diagnostics.push({
+        code: 'DCE_RISK_CEILING_EXCEEDED',
+        severity: 'error',
+        key: rule.key,
+        rule_id: rule.id,
+        domain: rule.author_domain,
+        layer: schema.layer,
+        message: `Risk ceiling violation on "${rule.id}": COD limit $${rule.value} exceeds KYC-free ceiling ($300).`,
+        remediation: `Keep trade.cod.max_order_usd <= $150 (or <= $300 with elevated verification_floor >= 3).`,
+        triage_target: 'domain_model',
+      });
+    }
 
     // Shadow-Transaction Engine check (especially Presentation / Orchestration)
     const hasExpr = containsShadowExpression(rule.value);
     if (
       hasExpr ||
       (schema.layer === 'presentation' &&
-        (rule.cross_domain_refs?.includes('commerce') ||
+        (rule.cross_domain_refs?.some((d) =>
+          ['trade', 'funds', 'commission', 'commerce'].includes(d),
+        ) ||
           /(price_formula|settlement|refund_amount|entitlement_compute)/i.test(
             JSON.stringify(rule.value),
           )))
@@ -449,7 +641,7 @@ export function lintConfiguration(
         domain: rule.author_domain,
         layer: schema.layer,
         message: `Shadow-Transaction anti-pattern in "${rule.id}" (${schema.layer}): configuration attempts to compute pricing, entitlement, or conditional transaction math.`,
-        remediation: `Remove expression/transaction math from ${schema.layer} config; move behavioral logic to a Plugin or Commerce Domain Model.`,
+        remediation: `Remove expression/transaction math from ${schema.layer} config; move behavioral logic to a Plugin or Domain Model.`,
         triage_target: 'plugin',
       });
     }
@@ -500,21 +692,74 @@ export function lintConfiguration(
     }
   }
 
-  // 3. Silent 200-OK Business Failure simulation across RuntimeContext matrix
+  // Raw rule check for COD > $150 paired with an attempted verification_floor < 2 (even before locked_floor clamp)
+  const highCodRules = rules.filter(
+    (r) => r.key === 'trade.cod.max_order_usd' && typeof r.value === 'number' && r.value > 150,
+  );
+  const weakFloorRules = rules.filter(
+    (r) =>
+      (r.key === 'funds.fraud.verification_floor' || r.key === 'commerce.fraud.verification_floor') &&
+      typeof r.value === 'number' &&
+      r.value < 2,
+  );
+  let couplingInvariantViolations = 0;
+  const seenCoupling = new Set<string>();
+
+  if (highCodRules.length > 0 && weakFloorRules.length > 0) {
+    for (const codRule of highCodRules) {
+      const matchingFloor = weakFloorRules.find(
+        (fr) =>
+          fr.scope.level === 'global' ||
+          codRule.scope.level === 'global' ||
+          (fr.scope.level === codRule.scope.level &&
+            fr.scope.value.toUpperCase() === codRule.scope.value.toUpperCase()),
+      );
+      if (matchingFloor) {
+        const dedup = `DCE_CLAWBACK_RISK_UNPROTECTED:cod:${codRule.scope.value}`;
+        if (!seenCoupling.has(dedup)) {
+          seenCoupling.add(dedup);
+          couplingInvariantViolations++;
+          diagnostics.push({
+            code: 'DCE_CLAWBACK_RISK_UNPROTECTED',
+            severity: 'error',
+            key: codRule.key,
+            rule_id: codRule.id,
+            domain: 'trade',
+            layer: 'business_policy',
+            message: `Unprotected COD risk on "${codRule.id}": trade.cod.max_order_usd=$${codRule.value} (> $150) paired with "${matchingFloor.id}" setting verification_floor=${matchingFloor.value} (< 2).`,
+            remediation: `Keep trade.cod.max_order_usd <= 150 or enforce funds.fraud.verification_floor >= 2.`,
+            triage_target: 'domain_model',
+          });
+        }
+      }
+    }
+  }
+
+  // 3. Silent 200-OK Business Failure & 4-Domain Cross-Domain Coupling simulation across RuntimeContext matrix
   let silent200Risks = 0;
   let lockedFloorEnforcements = 0;
   const seenSilent200 = new Set<string>();
 
+  const supports4DomainPipeline =
+    evalRegistry.has('trade.checkout.currency') ||
+    evalRegistry.has('marketing.promo.discount_pct') ||
+    evalRegistry.has('funds.settlement.hold_days') ||
+    evalRegistry.has('commission.base_formula');
+
   for (const ctx of contexts) {
-    const snap = resolveAllForContext(registry, rules, ctx);
-    const checkoutEnabled = Boolean(snap.by_key['commerce.checkout.enabled']?.value);
+    const snap = resolveAllForContext(evalRegistry, rules, ctx);
+    const checkoutEnabled = Boolean(
+      snap.by_key['trade.checkout.enabled']?.value ??
+        snap.by_key['commerce.checkout.enabled']?.value ??
+        true,
+    );
 
     for (const cell of snap.cells) {
       if (cell.sourceProvenance.lock_reason) {
         lockedFloorEnforcements++;
       }
 
-      const schema = registry.get(cell.key);
+      const schema = evalRegistry.get(cell.key);
       if (!schema) continue;
 
       // Check required contract fields on Presentation (e.g. dropping 'price' while checkout is enabled!)
@@ -540,7 +785,7 @@ export function lintConfiguration(
               key: cell.key,
               domain: schema.owning_domain,
               layer: schema.layer,
-              message: `HTTP 200-OK Silent Failure in ${ctx.country}/${ctx.channel}: "${cell.key}" drops mandatory Commerce contract field(s) [${missing.join(', ')}] while commerce.checkout.enabled=true and no fallback_behavior exists.`,
+              message: `HTTP 200-OK Silent Failure in ${ctx.country}/${ctx.channel}: "${cell.key}" drops mandatory Trade contract field(s) [${missing.join(', ')}] while checkout is enabled and no fallback_behavior exists.`,
               remediation: `Restore [${missing.join(', ')}] in "${cell.key}" or declare a typed fallback contract in the Protocol.`,
               triage_target: 'protocol',
             });
@@ -550,7 +795,8 @@ export function lintConfiguration(
 
       // Check zero-supply allowed payment methods when checkout is enabled
       if (
-        cell.key === 'commerce.payment.allowed_methods' &&
+        (cell.key === 'funds.payment.allowed_methods' ||
+          cell.key === 'commerce.payment.allowed_methods') &&
         checkoutEnabled &&
         Array.isArray(cell.value) &&
         cell.value.length === 0
@@ -582,8 +828,10 @@ export function lintConfiguration(
           (st) => !cell.value.toString().includes(st),
         );
         const policyIdx = cell.value.indexOf('policy_eval');
+        const fundsIdx = cell.value.indexOf('funds_authorize');
+        const gateIdx = policyIdx !== -1 ? policyIdx : fundsIdx;
         const renderIdx = cell.value.indexOf('render');
-        const badOrder = policyIdx !== -1 && renderIdx !== -1 && renderIdx < policyIdx;
+        const badOrder = gateIdx !== -1 && renderIdx !== -1 && renderIdx < gateIdx;
         if (missingStages.length > 0 || badOrder) {
           const dedup = `${cell.key}:${ctx.country}:${ctx.channel}:orch`;
           if (!seenSilent200.has(dedup)) {
@@ -595,11 +843,33 @@ export function lintConfiguration(
               key: cell.key,
               domain: schema.owning_domain,
               layer: schema.layer,
-              message: `Orchestration safety failure in ${ctx.country}/${ctx.channel}: "${cell.key}" ${missingStages.length > 0 ? `omits [${missingStages.join(', ')}]` : 'renders before policy_eval'}.`,
-              remediation: `Preserve bounded stage sequence ending with render after policy_eval and protocol_shape.`,
+              message: `Orchestration safety failure in ${ctx.country}/${ctx.channel}: "${cell.key}" ${missingStages.length > 0 ? `omits [${missingStages.join(', ')}]` : 'renders before policy/funds evaluation'}.`,
+              remediation: `Preserve bounded stage sequence ending with render after policy/domain stages.`,
               triage_target: 'protocol',
             });
           }
+        }
+      }
+    }
+
+    // 4-Domain Pipeline Coupling Invariants
+    if (supports4DomainPipeline) {
+      const pipeline = evaluateDomainPipeline(evalRegistry, rules, ctx, orderGrossUsd);
+      for (const issue of pipeline.issues) {
+        const dedup = `${issue.code}:${ctx.country}:${ctx.channel}`;
+        if (!seenCoupling.has(dedup)) {
+          seenCoupling.add(dedup);
+          couplingInvariantViolations++;
+          diagnostics.push({
+            code: issue.code,
+            severity: issue.severity,
+            key: issue.key,
+            domain: issue.domains[0] ?? 'commission',
+            layer: 'business_policy',
+            message: issue.message,
+            remediation: issue.remediation,
+            triage_target: 'domain_model',
+          });
         }
       }
     }
@@ -644,6 +914,7 @@ export function lintConfiguration(
       silent_200_risks: silent200Risks,
       cross_domain_violations: crossDomainViolations,
       locked_floor_enforcements: lockedFloorEnforcements,
+      coupling_invariant_violations: couplingInvariantViolations,
     },
   };
 }

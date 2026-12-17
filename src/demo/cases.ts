@@ -69,7 +69,7 @@ export const REAL_INDUSTRY_CASES: readonly IndustryCasePreset[] = [
       industry: 'retail',
       user_state: 'anonymous',
       campaign_stage: 'flash_sale',
-      selectedKey: 'commerce.payment.allowed_methods',
+      selectedKey: 'funds.payment.allowed_methods',
       contractTab: 'provenance',
     },
     citations: [
@@ -166,7 +166,7 @@ export const REAL_INDUSTRY_CASES: readonly IndustryCasePreset[] = [
       industry: 'retail',
       user_state: 'anonymous',
       campaign_stage: 'baseline',
-      selectedKey: 'commerce.fraud.verification_floor',
+      selectedKey: 'funds.fraud.verification_floor',
       contractTab: 'provenance',
     },
     citations: [

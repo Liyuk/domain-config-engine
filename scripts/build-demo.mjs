@@ -28,8 +28,8 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>domain-config-engine — Multi-Country Checkout Config &amp; CI PR Guardrails</title>
-  <meta name="description" content="Bilingual ZH/EN Live Checkout Sandbox for domain-config-engine v1.3.0: preview multi-country checkout rules (US/UK/JP/SG/ID), test 1-click production fault guardrails, inspect 30-cell PR blast radius, and step through 10-state canary rollbacks.">
+  <title>domain-config-engine — 4-Domain Logic Coupling Governance (Trade · Marketing · Funds · Commission)</title>
+  <meta name="description" content="Bilingual ZH/EN 4-Domain Coupling Workbench for domain-config-engine v2.0.0: evaluate immutable Trade, Marketing, Funds, and Commission contracts across US/UK/JP/SG/ID, trigger cross-domain leak guardrails, inspect 30-cell PR blast radius, and step through 10-state canary rollbacks.">
   <style>${css}</style>
 </head>
 <body>

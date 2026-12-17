@@ -24,7 +24,7 @@ describe('Static Boundary Linter, Blast-Radius Diff & Shared-Core Promotion', ()
     assert.ok(
       candidates.some(
         (c) =>
-          c.key === 'commerce.refund.auto_approve_window_hours' &&
+          c.key === 'trade.refund.auto_approve_window_hours' &&
           c.matching_markets.length === 3,
       ),
     );
@@ -37,14 +37,14 @@ describe('Static Boundary Linter, Blast-Radius Diff & Shared-Core Promotion', ()
     const res = promoteSharedCore(
       registry,
       baseline.rules,
-      'commerce.refund.auto_approve_window_hours',
+      'trade.refund.auto_approve_window_hours',
     );
     assert.ok(res.promoted);
     assert.equal(res.promoted.matching_markets.length, 3);
 
     const afterCandidates = detectSharedCorePromotions(registry, res.updatedRules);
     assert.equal(
-      afterCandidates.some((c) => c.key === 'commerce.refund.auto_approve_window_hours'),
+      afterCandidates.some((c) => c.key === 'trade.refund.auto_approve_window_hours'),
       false,
     );
   });
@@ -84,22 +84,27 @@ describe('Static Boundary Linter, Blast-Radius Diff & Shared-Core Promotion', ()
     assert.ok(codes.has('DCE_LOCKED_FLOOR_VIOLATION'));
   });
 
-  it('blocks all 3 Checkout Sandbox fault-injection presets via CI guardrails', () => {
-    const skip3ds = getCheckoutFaultPreset('skip_3ds_uk');
-    const skip3dsLint = lintConfiguration(registry, skip3ds.rules);
-    assert.equal(skip3dsLint.passed, false);
-    assert.ok(skip3dsLint.diagnostics.some((d) => d.code === 'DCE_LOCKED_FLOOR_VIOLATION'));
+  it('blocks all 4 Cross-Domain Coupling Fault presets via CI guardrails', () => {
+    const mktFunds = getCheckoutFaultPreset('marketing_writes_funds');
+    const mktFundsLint = lintConfiguration(registry, mktFunds.rules);
+    assert.equal(mktFundsLint.passed, false);
+    assert.ok(mktFundsLint.diagnostics.some((d) => d.code === 'DCE_CROSS_DOMAIN_WRITE'));
 
-    const hideTax = getCheckoutFaultPreset('hide_tax_jp');
-    const hideTaxLint = lintConfiguration(registry, hideTax.rules);
-    assert.equal(hideTaxLint.passed, false);
-    assert.ok(hideTaxLint.diagnostics.some((d) => d.code === 'DCE_STATUTORY_TAX_DISPLAY'));
+    const doubleBleed = getCheckoutFaultPreset('double_bleed');
+    const doubleBleedLint = lintConfiguration(registry, doubleBleed.rules);
+    assert.equal(doubleBleedLint.passed, false);
+    assert.ok(doubleBleedLint.diagnostics.some((d) => d.code === 'DCE_MARGIN_DOUBLE_BLEED'));
 
-    const raiseCod = getCheckoutFaultPreset('raise_cod_id');
-    const raiseCodLint = lintConfiguration(registry, raiseCod.rules);
-    assert.equal(raiseCodLint.passed, false);
-    const raiseCodes = new Set(raiseCodLint.diagnostics.map((d) => d.code));
-    assert.ok(raiseCodes.has('DCE_RISK_CEILING_EXCEEDED'));
-    assert.ok(raiseCodes.has('DCE_LOCKED_FLOOR_VIOLATION'));
+    const earlyPayout = getCheckoutFaultPreset('payout_before_settlement');
+    const earlyPayoutLint = lintConfiguration(registry, earlyPayout.rules);
+    assert.equal(earlyPayoutLint.passed, false);
+    assert.ok(earlyPayoutLint.diagnostics.some((d) => d.code === 'DCE_PAYOUT_BEFORE_SETTLEMENT'));
+
+    const clawback3ds = getCheckoutFaultPreset('clawback_and_3ds_bypass');
+    const clawback3dsLint = lintConfiguration(registry, clawback3ds.rules);
+    assert.equal(clawback3dsLint.passed, false);
+    const codes = new Set(clawback3dsLint.diagnostics.map((d) => d.code));
+    assert.ok(codes.has('DCE_CLAWBACK_RISK_UNPROTECTED'));
+    assert.ok(codes.has('DCE_LOCKED_FLOOR_VIOLATION'));
   });
 });

@@ -95,9 +95,9 @@ describe('SHA-256 & 4-Layer Isolated Registry', () => {
 
   it('enforces domain write ACLs via assertDomainWriteAccess', () => {
     const reg = createDemoRegistry();
-    assert.ok(reg.assertDomainWriteAccess('commerce', 'commerce.checkout.currency'));
+    assert.ok(reg.assertDomainWriteAccess('trade', 'trade.checkout.currency'));
     assert.throws(
-      () => reg.assertDomainWriteAccess('growth', 'commerce.checkout.currency'),
+      () => reg.assertDomainWriteAccess('marketing', 'funds.settlement.hold_days'),
       (err: unknown) => err instanceof RegistryError && err.code === 'DOMAIN_ACL_DENIED',
     );
   });

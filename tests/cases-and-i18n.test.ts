@@ -81,8 +81,8 @@ describe('Real-World Industry Case Presets & Bilingual EN/ZH i18n', () => {
       getDemoScenario(compliance.resolver_target.scenario).rules,
       compliance.resolver_target,
     );
-    assert.equal(jpSnap.by_key['commerce.fraud.verification_floor']!.value, 3);
-    assert.equal(jpSnap.by_key['commerce.checkout.currency']!.value, 'JPY');
+    assert.equal(jpSnap.by_key['funds.fraud.verification_floor']!.value, 3);
+    assert.equal(jpSnap.by_key['trade.checkout.currency']!.value, 'JPY');
   });
 
   it('provides complete EN and ZH translations for all 4 MECE tabs, layers, states, and diagnostics', () => {
@@ -94,6 +94,8 @@ describe('Real-World Industry Case Presets & Bilingual EN/ZH i18n', () => {
       assert.ok(UI_DICT.en.prGate[key].length > 0);
       assert.ok(UI_DICT.zh.prGate[key].length > 0);
     }
+    assert.equal(UI_DICT.en.overview.ownershipRows.length, 4);
+    assert.equal(UI_DICT.zh.overview.ownershipRows.length, 4);
     assert.equal(UI_DICT.en.overview.workedSteps.length, 4);
     assert.equal(UI_DICT.zh.overview.workedSteps.length, 4);
     assert.equal(UI_DICT.en.overview.marketRows.length, 5);
@@ -111,7 +113,10 @@ describe('Real-World Industry Case Presets & Bilingual EN/ZH i18n', () => {
       assert.notEqual(localizeReleaseState(st, 'zh'), st);
     }
 
-    assert.notEqual(localizeDomain('commerce', 'zh'), 'commerce');
+    assert.notEqual(localizeDomain('trade', 'zh'), 'trade');
+    assert.notEqual(localizeDomain('marketing', 'zh'), 'marketing');
+    assert.notEqual(localizeDomain('funds', 'zh'), 'funds');
+    assert.notEqual(localizeDomain('commission', 'zh'), 'commission');
     assert.notEqual(localizeBlastRadius('money', 'zh'), 'money');
     assert.notEqual(localizeAction('blocked_expansion', 'zh'), 'blocked_expansion');
     assert.match(
@@ -130,7 +135,7 @@ describe('Real-World Industry Case Presets & Bilingual EN/ZH i18n', () => {
       country: 'UK',
       channel: 'web',
     });
-    for (const step of ukSnap.by_key['commerce.payment.allowed_methods']!.sourceProvenance.merge_trace) {
+    for (const step of ukSnap.by_key['funds.payment.allowed_methods']!.sourceProvenance.merge_trace) {
       const zhNote = localizeMergeTraceNote(step, 'zh');
       assert.ok(zhNote.length > 0);
     }
