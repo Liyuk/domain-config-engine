@@ -12,7 +12,7 @@ import type {
   ShadowedValue,
   UserStateCode,
 } from '../types.ts';
-import type { DemoScenarioId } from './dataset.ts';
+import type { CheckoutFaultId, DemoScenarioId } from './dataset.ts';
 
 export type UiLang = 'en' | 'zh';
 
@@ -32,53 +32,64 @@ export interface UiDictionary {
     release: string;
   };
   overview: {
-    heroEyebrow: string;
-    heroTitle: string;
-    heroLead: string;
-    jumpDiagram: string;
-    jumpWorked: string;
-    jumpCases: string;
-    diagramTitle: string;
-    diagramSubtitle: string;
-    diagramParts: {
-      scopeTitle: string;
-      scopeItems: readonly string[];
-      layersTitle: string;
-      layersItems: readonly string[];
-      mergeTitle: string;
-      mergeItems: readonly string[];
-      outputTitle: string;
-      outputItems: readonly string[];
-    };
-    mergeMatrixTitle: string;
-    mergeRows: readonly {
-      strategy: string;
-      rule: string;
-      solves: string;
-    }[];
-    workedTitle: string;
-    workedQuestion: string;
-    workedSubtitle: string;
-    workedShowAll: string;
-    workedOpenInResolver: string;
-    workedDtoLabel: string;
-    workedNoIfElse: string;
-    workedChannelLabel: string;
+    hookBadge: string;
+    hookLine: string;
+    hookMeta: string;
+    controlsTitle: string;
+    controlsSubtitle: string;
+    countryLabel: string;
+    channelLabel: string;
+    channelWeb: string;
+    channelApp: string;
+    customerLabel: string;
+    tierStandard: string;
+    tierVip: string;
+    promoLabel: string;
+    promoSwitch: string;
+    faultTitle: string;
+    faultSubtitle: string;
+    faultButtons: Record<
+      CheckoutFaultId,
+      {
+        label: string;
+        tag: string;
+        ruleHint: string;
+      }
+    >;
+    prAlertBlocked: string;
+    prAlertInvariantLabel: string;
+    prAlertBlastLabel: string;
+    prAlertTrafficText: (changed: number, total: number, pct: number, markets: string) => string;
+    prAlertRevertBtn: string;
+    prAlertInspectBtn: string;
+    checkoutCardTitle: string;
+    checkoutCardSub: string;
+    checkoutItemName: string;
+    checkoutItemSku: string;
+    checkoutSubtotalLabel: string;
+    checkoutTaxLabel: string;
+    checkoutTotalLabel: string;
+    checkoutPayMethodsLabel: string;
+    checkoutSelectedMethodNote: (method: string) => string;
+    checkoutBnplBadge: string;
+    checkoutCodLimitNote: (limitFormatted: string) => string;
+    checkoutFraudBadgeLabel: string;
+    checkoutBiometricBadge: string;
+    checkoutPayCta: (total: string, method: string) => string;
+    checkoutBlockedPreviewWarn: string;
+    checkoutReceiptFooterTitle: string;
+    checkoutRefundLabel: (hours: number) => string;
+    traceTitle: string;
+    traceSubtitle: string;
+    traceInspectMatrixBtn: string;
+    traceSdkLabel: string;
+    traceLayerLabels: readonly [string, string, string, string];
+    traceNoOverride: string;
     workedSteps: readonly {
       stepTitle: string;
       scopeTag: string;
       explanation: string;
     }[];
-    casesTitle: string;
-    casesSubtitle: string;
-    pitfallLabel: string;
-    engineFixLabel: string;
-    sourcesLabel: string;
-    loadCaseBtn: string;
-    marketMatrixTitle: string;
-    marketMatrixSubtitle: string;
-    marketMatrixHeaders: readonly string[];
-    marketQuickLoad: string;
     marketRows: readonly {
       countryCode: 'US' | 'UK' | 'JP' | 'ID' | 'SG';
       market: string;
@@ -275,757 +286,701 @@ export interface UiDictionary {
 
 export const UI_DICT: Record<UiLang, UiDictionary> = {
   en: {
-    pageTitle: 'domain-config-engine — MECE 4-Tab Data Model, Cases & Provenance Explorer',
+    pageTitle: 'domain-config-engine — Multi-Country Checkout Config & CI PR Guardrails',
     subtitle:
-      '4-Layer Isolated Config · Real-World Market Cases · Shadow-Tx Guardrails · 10-State Governance',
+      'Multi-country checkout rules · Live market preview · CI PR guardrails · Safe canary rollbacks',
     githubRepo: 'GitHub Repo',
     darkMode: 'Dark Mode',
     lightMode: 'Light Mode',
     langToggleLabel: '中文 / EN',
     resetDemo: 'Reset Demo',
-    navAriaLabel: 'Explorer sections',
+    navAriaLabel: 'Workbench sections',
     tabs: {
-      overview: '1. Data Model & Real Cases',
-      explorer: '2. Resolution & Provenance',
-      guardrails: '3. Guardrails & Blast-Radius',
-      release: '4. 10-State Rollout & OFREP',
+      overview: '1. Live Checkout Sandbox',
+      explorer: '2. Config Matrix & PR Diff',
+      guardrails: '3. CI Guardrails & Schema Rules',
+      release: '4. Canary & Rollback Audit',
     },
     overview: {
-      heroEyebrow: '30-SECOND ONBOARDING · MECE ARCHITECTURE',
-      heroTitle: 'Separate What Rails Exist, What Law Requires, What UI Shows, and When It Ships',
-      heroLead:
-        'Flat feature flags fail when country, channel, tax, payment rails, and UI toggles share one untyped JSON bucket. domain-config-engine resolves a 3-axis matrix once into immutable DTOs with cell-level provenance.',
-      jumpDiagram: '4-Part Data Model',
-      jumpWorked: '30s Worked Trace',
-      jumpCases: '3 Industry Cases',
-      diagramTitle: 'Visual 4-Part Data Model',
-      diagramSubtitle:
-        'Every config lookup evaluates (Scope Hierarchy × 4 Isolated Layers × 4 Merge Strategies) → Immutable Cell + Provenance + DTO.',
-      diagramParts: {
-        scopeTitle: '1. Scope Hierarchy',
-        scopeItems: [
-          'global (Store Default)',
-          '→ region (na / eu / apac)',
-          '→ country (US / UK / JP / ID / SG)',
-          '→ channel (app / web) + facets',
-        ],
-        layersTitle: '2. Four Isolated Layers',
-        layersItems: [
-          '[L1] Capability (boolean enablement)',
-          '[L2] Business Policy (tax, rails, floors)',
-          '[L3] Presentation (UI fields, formats)',
-          '[L4] Orchestration (bounded stage DAG)',
-        ],
-        mergeTitle: '3. Four Merge Strategies',
-        mergeItems: [
-          'override — child replaces parent',
-          'additive_union — parent ∪ child',
-          'restricted_intersect — parent ∩ child',
-          'locked_floor — non-waivable min/max',
-        ],
-        outputTitle: '4. Consumer Outputs',
-        outputItems: [
-          'Resolved Cell + SHA-256 context_hash',
-          'Full Provenance Waterfall (audit trace)',
-          'Domain Consumer DTO (no rule IDs)',
-          'OpenFeature / OFREP v1 bundle',
-        ],
+      hookBadge: 'MULTI-COUNTRY CHECKOUT SANDBOX',
+      hookLine:
+        "Stop scattering if (country === 'JP' && app === 'ios') across code — preview exact checkout rules per market and block bad config PRs before deploy.",
+      hookMeta: '5 markets (US/UK/JP/SG/ID) · Zero runtime deps · GitHub Action PR gate',
+      controlsTitle: '1. Pick Market, Surface & Promo Context',
+      controlsSubtitle: 'Switch any country or toggle below — the checkout card updates live from the config engine.',
+      countryLabel: 'Country / Market',
+      channelLabel: 'Channel',
+      channelWeb: 'Web',
+      channelApp: 'iOS App',
+      customerLabel: 'Customer Tier',
+      tierStandard: 'Standard',
+      tierVip: 'VIP',
+      promoLabel: 'Promo Override',
+      promoSwitch: 'Black Friday / Promo Override',
+      faultTitle: '2. Try Breaking Production',
+      faultSubtitle: 'Click a dangerous config PR below to see the exact CI guardrail block it before deploy:',
+      faultButtons: {
+        skip_3ds_uk: {
+          label: 'Skip 3DS in UK/EU',
+          tag: 'PSD2 SCA',
+          ruleHint: 'Sets UK verification_floor = 0',
+        },
+        hide_tax_jp: {
+          label: 'Hide Tax Total in Japan',
+          tag: 'JP Tax Law',
+          ruleHint: 'Sets JP tax_display = tax_exclusive',
+        },
+        raise_cod_id: {
+          label: 'Raise ID Cash-on-Delivery Limit Without KYC',
+          tag: 'Risk Ceiling',
+          ruleHint: 'Sets ID COD = Rp 15M & floor = 1',
+        },
       },
-      mergeMatrixTitle: 'How the 4 Merge Strategies Prevent Production Bugs',
-      mergeRows: [
-        {
-          strategy: 'override',
-          rule: 'child ?? parent (most specific wins)',
-          solves: 'Currency (USD → GBP → JPY), tax display mode, Shopify market metafields.',
-        },
-        {
-          strategy: 'additive_union',
-          rule: 'parent ∪ child (append only)',
-          solves: 'Cumulative legal disclosures (GDPR + UK CRA 2015 + App ATT), Shopify Catalogs.',
-        },
-        {
-          strategy: 'restricted_intersect',
-          rule: 'parent ∩ child (narrow only, block expansion)',
-          solves: 'Fixes Shopify child-cannot-subtract gap: UK drops SEPA; blocks rogue crypto_voucher.',
-        },
-        {
-          strategy: 'locked_floor',
-          rule: 'max(child, statutoryFloor)',
-          solves: 'Prevents flash-sale flags from lowering 3DS/KYC floor below 2; JP raises floor to 3.',
-        },
+      prAlertBlocked: 'CI PR GATE BLOCKED',
+      prAlertInvariantLabel: 'Violated Invariant',
+      prAlertBlastLabel: 'Blast Radius',
+      prAlertTrafficText: (changed, total, pct, markets) =>
+        `${changed} / ${total} matrix cells affected (${pct}% of checkout traffic · Market: ${markets})`,
+      prAlertRevertBtn: 'Revert Safe Config',
+      prAlertInspectBtn: 'Inspect in CI Guardrails →',
+      checkoutCardTitle: 'Live Mini Checkout Card',
+      checkoutCardSub: 'Exact checkout experience your customer sees for this market & channel',
+      checkoutItemName: 'Studio ANC Wireless Headphones',
+      checkoutItemSku: 'SKU-ANC-400 · Qty 1',
+      checkoutSubtotalLabel: 'Subtotal',
+      checkoutTaxLabel: 'Tax & Display Mode',
+      checkoutTotalLabel: 'Total Due',
+      checkoutPayMethodsLabel: 'Allowed Payment Methods',
+      checkoutSelectedMethodNote: (method) => `Selected rail: ${method}`,
+      checkoutBnplBadge: '0% BNPL Installments Enabled',
+      checkoutCodLimitNote: (limitFormatted) => `COD cap: ${limitFormatted} (KYC floor ≥ 2)`,
+      checkoutFraudBadgeLabel: 'Security & Verification',
+      checkoutBiometricBadge: 'Face ID Biometric Gate (iOS)',
+      checkoutPayCta: (total, method) => `Pay ${total} via ${method}`,
+      checkoutBlockedPreviewWarn: 'Bad PR blocked before deploy — guarded production behavior shown below',
+      checkoutReceiptFooterTitle: 'Localized Legal Receipt Footer',
+      checkoutRefundLabel: (hours) => `Instant self-serve refund window: ${hours}h`,
+      traceTitle: 'Why did this win?',
+      traceSubtitle: 'Only the rules overridden or narrowed at each layer (zero rule-ID leaks to checkout code):',
+      traceInspectMatrixBtn: 'Inspect All 17 Keys in Config Matrix →',
+      traceSdkLabel: '1-Line SDK Call',
+      traceLayerLabels: [
+        '1. Global Default',
+        '2. Country / Region',
+        '3. Channel Surface',
+        '4. Temp Override',
       ],
-      workedTitle: '30-Second Worked Example (Live Engine Trace)',
-      workedQuestion:
-        'Why does UK checkout hide SEPA and COD without a single country if-else in checkout code?',
-      workedSubtitle:
-        'Click any step below to trace how commerce.payment.allowed_methods narrows deterministically from 7 global rails down to UK checkout.',
-      workedShowAll: 'Show All 4 Steps',
-      workedOpenInResolver: 'Open Live in Tab 2 Resolver →',
-      workedDtoLabel: 'Product Contract DTO Delivered to Checkout Service (Zero Country Branching)',
-      workedNoIfElse: 'No country === "UK" and zero internal rule-* / market.id identifiers leaked.',
-      workedChannelLabel: 'Surface',
+      traceNoOverride: 'No changes at this layer',
       workedSteps: [
         {
-          stepTitle: 'Step 1 · Seed Global Pool',
+          stepTitle: 'Global Default',
           scopeTag: 'global',
-          explanation:
-            'Global Commerce registers all 7 settlement rails (including COD for ID retail and Konbini for JP).',
+          explanation: 'Registers supported payment rails, base USD currency, and mandatory 3DS floor = 2.',
         },
         {
-          stepTitle: 'Step 2 · Narrow to EU Region',
-          scopeTag: 'region:eu',
-          explanation:
-            'EU PSD2 policy applies restricted_intersect, keeping [card, apple_pay, sepa, paypal] and subtracting COD, Konbini & Google Pay.',
-        },
-        {
-          stepTitle: 'Step 3 · UK Subtracts SEPA',
+          stepTitle: 'Region / Country',
           scopeTag: 'country:UK',
-          explanation:
-            'Solving Shopify’s child-cannot-subtract gap, UK narrows to [card, apple_pay, paypal] — SEPA is cleanly removed.',
+          explanation: 'UK sets GBP, 20% VAT-inclusive pricing, and drops SEPA via restricted_intersect.',
         },
         {
-          stepTitle: 'Step 4 · Strip Rule IDs → DTO',
-          scopeTag: 'Product Contract DTO',
-          explanation:
-            'Checkout code reads values["commerce.payment.allowed_methods"] keyed by context_hash — zero if-else branches.',
+          stepTitle: 'Channel Surface',
+          scopeTag: 'channel:ios',
+          explanation: 'iOS adds Face ID biometric step and App Store ATT privacy notice.',
+        },
+        {
+          stepTitle: 'Temp Override',
+          scopeTag: 'promo / vip',
+          explanation: 'VIP gives 72h instant refund; Black Friday enables 0% BNPL without lowering 3DS floor.',
         },
       ],
-      casesTitle: '3 Verified Real-World Industry Case Studies',
-      casesSubtitle:
-        'Every architectural boundary in domain-config-engine maps to documented production systems and postmortems. Click any case to load its live rules into Tab 2.',
-      pitfallLabel: 'Documented Pitfall',
-      engineFixLabel: 'How Engine Fixes It',
-      sourcesLabel: 'Verified Sources',
-      loadCaseBtn: 'Load Case in Resolver',
-      marketMatrixTitle: 'Case 3 Snapshot · Multi-Market Payment, Minor-Unit, Tax & Statutory Matrix',
-      marketMatrixSubtitle:
-        'Verified technical & legal invariants across US / UK / JP / ID / SG (plus EU/DE SEPA & GDPR baseline) — click any market pill to inspect in Tab 2.',
-      marketMatrixHeaders: [
-        'Market',
-        'Currency & Minor-Unit Trap',
-        'Payment Rails & Async Hook',
-        'Tax Display',
-        'Statutory locked_floor / Disclosure',
-        'Inspect',
-      ],
-      marketQuickLoad: 'Inspect',
       marketRows: [
         {
           countryCode: 'US',
           market: 'US (NA)',
           currencyMinor: 'USD (2 dec; $0.50 min)',
-          paymentAsync: 'Cards + Link + ACH (up to 4 business days async)',
-          taxDisplay: 'Tax-exclusive (Wayfair 45 states + DC)',
-          statutoryFloor: 'CCPA opt-out · Express SMS consent',
+          paymentAsync: 'Card + Apple Pay + Google Pay + PayPal',
+          taxDisplay: 'Tax-exclusive (estimated at checkout)',
+          statutoryFloor: '3DS Floor = 2 · Terms & Privacy',
         },
         {
           countryCode: 'UK',
           market: 'UK (EU)',
           currencyMinor: 'GBP (2 dec; £0.30 min)',
-          paymentAsync: 'Cards + Apple Pay + PayPal (SEPA subtracted)',
-          taxDisplay: 'VAT-inclusive (20% standard VAT)',
-          statutoryFloor: '14-day cancellation · UK CRA 2015',
+          paymentAsync: 'Card + Apple Pay + PayPal (SEPA dropped)',
+          taxDisplay: 'VAT-inclusive (20% VAT)',
+          statutoryFloor: 'PSD2 3DS ≥ 2 · GDPR + UK CRA 2015',
         },
         {
           countryCode: 'JP',
           market: 'JP (APAC)',
-          currencyMinor: 'JPY (0-decimal; ¥500 = 500)',
-          paymentAsync: 'Cards + Apple Pay + Konbini (3d async webhook)',
-          taxDisplay: 'Tax-inclusive (10% consumption tax)',
-          statutoryFloor: 'EMV 3DS floor=3 · Tokushoho Art. 11 & 12-6',
-        },
-        {
-          countryCode: 'ID',
-          market: 'ID (APAC)',
-          currencyMinor: 'IDR (Adyen 0-dec vs Stripe 2-dec *00)',
-          paymentAsync: 'Card + Google Pay + COD (dropped on digital)',
-          taxDisplay: '11% PPN (VAT)',
-          statutoryFloor: 'PP 80/2019 Bahasa ID · UU PDP · Kominfo PSE',
+          currencyMinor: 'JPY (0-decimal; ¥29,800)',
+          paymentAsync: 'Card + Apple Pay + Konbini',
+          taxDisplay: 'Tax-inclusive 税込 (10% consumption tax)',
+          statutoryFloor: 'EMV 3DS Floor = 3 · Tokushoho notice',
         },
         {
           countryCode: 'SG',
           market: 'SG (APAC)',
           currencyMinor: 'SGD (2 dec; S$0.50 min)',
-          paymentAsync: 'Cards + PayNow QR / GrabPay',
-          taxDisplay: '9% GST-inclusive (IRAS UEN invoice)',
-          statutoryFloor: 'PDPA consent notice + GST invoice UEN',
+          paymentAsync: 'Card + Apple Pay + Google Pay + PayNow + PayPal',
+          taxDisplay: 'GST-inclusive (9% GST)',
+          statutoryFloor: '3DS Floor = 2 · PDPA consent notice',
+        },
+        {
+          countryCode: 'ID',
+          market: 'ID (APAC)',
+          currencyMinor: 'IDR (Rp 2.990.000)',
+          paymentAsync: 'Card + Google Pay + COD (no COD on digital)',
+          taxDisplay: '11% PPN (VAT)',
+          statutoryFloor: 'COD cap Rp 1.5M · Kominfo PSE notice',
         },
       ],
     },
     explorer: {
-      market: 'Market',
+      market: 'Country',
       channel: 'Channel',
-      industry: 'Industry',
-      userState: 'User State',
-      campaignStage: 'Campaign Stage',
-      domain: 'Domain',
-      allDomains: 'All 5 Domains',
-      scenario: 'Scenario',
-      kpiContextLabel: 'RuntimeContext (Single-Pass)',
-      kpiLinterLabel: 'Static Boundary Linter',
-      kpiLinterSub: '4-layer isolation & ACL check',
-      kpiCostLabel: 'Max Explanation Cost',
-      kpiCostBad: 'Shadow logic rejected',
-      kpiCostOk: 'Declarative config budget ok',
-      kpiSilentLabel: 'Silent 200-OK Risks',
-      kpiSilentBad: 'Missing price/contract fallback',
-      kpiSilentOk: 'All protocol contracts intact',
-      kpiPromoLabel: 'Shared-Core Ready (≥3 Markets)',
-      kpiPromoSub: (n) => `${n} active regional overrides`,
+      industry: 'Product Type',
+      userState: 'Customer Tier',
+      campaignStage: 'Campaign',
+      domain: 'Team / Domain',
+      allDomains: 'All 5 Teams',
+      scenario: 'PR Scenario',
+      kpiContextLabel: 'Active Checkout Context',
+      kpiLinterLabel: 'CI Guardrail Check',
+      kpiLinterSub: 'Schema, ACL & statutory check',
+      kpiCostLabel: 'Rule Complexity Score',
+      kpiCostBad: 'Hidden pricing script blocked',
+      kpiCostOk: 'Clean declarative rules',
+      kpiSilentLabel: 'Broken Checkout Risk',
+      kpiSilentBad: 'Missing price/currency field',
+      kpiSilentOk: 'All checkout fields intact',
+      kpiPromoLabel: 'Duplicate Country Rules (≥3)',
+      kpiPromoSub: (n) => `${n} country/region overrides active`,
       pass: 'PASS',
-      fail: 'FAIL',
+      fail: 'BLOCKED',
       errShort: 'err',
       warnShort: 'warn',
-      cellUnit: 'cell(s)',
+      cellUnit: 'market(s)',
       keyUnit: 'key(s)',
-      snapshotTitle: '4-Layer Isolated Configuration Snapshot',
+      snapshotTitle: 'Resolved Checkout & Storefront Rules',
       snapshotSub:
-        'Click any schema key to inspect its single-pass inheritance waterfall and provenance without brittle node IDs.',
-      colKey: 'Schema Key',
-      colDomain: 'Domain',
-      colStrategy: 'Strategy',
-      colBlast: 'Blast',
+        'Click any rule below to inspect how Global → Region → Country → Channel resolved it and export the clean app JSON.',
+      colKey: 'Config Key',
+      colDomain: 'Owning Team',
+      colStrategy: 'Merge Rule',
+      colBlast: 'Impact',
       colValue: 'Resolved Value',
-      colScope: 'Winning Scope',
-      guardrailTriggered: 'Guardrail Triggered',
+      colScope: 'Winner',
+      guardrailTriggered: 'Guardrail Fired',
       ownerLabel: 'Owner',
-      domainLabel: 'Domain',
-      ttlLabel: 'TTL',
-      effectiveLabel: 'Effective Resolved Value',
-      winningScopeLabel: 'Winning Scope',
-      blastRadiusLabel: 'Blast Radius',
-      blockedExpansionTitle: 'restricted_intersect Blocked Expansion:',
+      domainLabel: 'Team',
+      ttlLabel: 'Review Date',
+      effectiveLabel: 'Final Resolved Value',
+      winningScopeLabel: 'Winning Layer',
+      blastRadiusLabel: 'Impact Area',
+      blockedExpansionTitle: 'Blocked Unauthorized Payment Rail:',
       blockedExpansionBody: (items) =>
-        `Child market attempted to introduce [${items}] missing from parent allowlist.`,
-      lockedFloorTitle: 'locked_floor Enforcement:',
-      subtabProvenance: 'Provenance Waterfall',
-      subtabContract: 'Product Contract DTO',
+        `Country rule tried adding [${items}] which is missing from parent allowlist.`,
+      lockedFloorTitle: 'Safety Floor Enforced:',
+      subtabProvenance: 'Override Trace',
+      subtabContract: 'Checkout App DTO',
       subtabOfrep: 'OFREP v1 Flag',
-      inputLabel: 'Input',
-      resultLabel: 'Result',
-      shadowedTitle: 'Shadowed / Narrowed Ancestor Values',
+      inputLabel: 'Rule Input',
+      resultLabel: 'Merged Output',
+      shadowedTitle: 'Overridden / Narrowed Parent Values',
       contractIntro:
-        'Read-only domain consumer contract (internal rule IDs stripped; product code depends only on typed values + context_hash):',
-      ofrepIntro: 'OpenFeature Remote Evaluation Protocol (OFREP v1) output for this cell:',
+        'Clean JSON delivered to checkout/storefront services (internal rule IDs stripped; keyed by context_hash):',
+      ofrepIntro: 'Standard OpenFeature OFREP v1 response for this config key:',
     },
     guardrails: {
-      presetsLabel: 'Rule Set / Fault Preset:',
+      presetsLabel: 'Load Fault / PR Scenario:',
       presetLabels: {
-        uk_payment_narrowing: 'UK Narrowing + Floor Clamp',
-        silent_200: 'Silent 200-OK Price Drop',
-        shadow_tx: 'Shadow-Transaction (Cost=48)',
-        cross_domain: 'Cross-Domain + Floor Attack',
-        uk_bnpl_rollout: 'UK BNPL + Core Promotion',
-        promoted: 'Apply 3-Market Core Promotion',
-        baseline: 'Healthy Baseline',
+        uk_payment_narrowing: 'UK Rogue Crypto + ID 3DS Bypass',
+        silent_200: 'Missing Price Field (Silent 200)',
+        shadow_tx: 'Inline Promo Formula (Blocked)',
+        cross_domain: 'Growth Overwrites JPY Currency',
+        uk_bnpl_rollout: 'UK BNPL Launch + Refund Merge',
+        promoted: 'Merge 3-Country Refund Rule',
+        baseline: 'Healthy Production Config',
       },
-      editorKey: 'Target Key',
-      editorDomain: 'Author Domain (ACL)',
-      editorScope: 'Scope',
-      editorScopePlaceholder: 'US / eu / web',
+      editorKey: 'Config Key',
+      editorDomain: 'Author Team',
+      editorScope: 'Target Scope',
+      editorScopePlaceholder: 'US / UK / JP / web',
       editorValue: 'Proposed JSON Value',
-      simulateBtn: 'Simulate Guardrails & Diff',
+      simulateBtn: 'Run PR Diff & Guardrails',
       invalidJson: 'Invalid JSON value',
-      kpiImpacted: 'Matrix Cells Impacted',
-      kpiImpactedSub: '5 Markets × 3 Industries × 2 Channels',
-      kpiCritical: 'Critical (Money/Safety/Privacy)',
-      kpiCriticalSub: (n) => `High-tier cells: ${n}`,
-      kpiSilent: 'Silent 200-OK Breaks',
-      kpiSilentBad: 'Blocked before Canary',
-      kpiSilentOk: 'Zero protocol breaks',
-      kpiGate: 'Boundary & ACL Gate',
+      kpiImpacted: 'Checkout Contexts Changed',
+      kpiImpactedSub: '5 Countries × 3 Product Types × 2 Channels',
+      kpiCritical: 'Money / Safety Cells Hit',
+      kpiCriticalSub: (n) => `High-impact cells: ${n}`,
+      kpiSilent: 'Broken Checkout Cards',
+      kpiSilentBad: 'Blocked before deploy',
+      kpiSilentOk: 'Zero broken cards',
+      kpiGate: 'CI PR Merge Gate',
       kpiGateApproved: 'PASSED',
-      kpiGateBlocked: (n) => `REJECTED (${n} err)`,
-      kpiGateSub: (markets) => `Affected markets: ${markets}`,
-      kpiCostLabel: 'Peak Explanation Cost',
-      kpiCostBad: 'Move to Plugin / Domain Service',
-      kpiCostOk: 'Within declarative budget (≤ 20)',
-      matrixTitle: 'Blast-Radius Matrix Diff (Market × Industry × Channel)',
+      kpiGateBlocked: (n) => `BLOCKED (${n} err)`,
+      kpiGateSub: (markets) => `Markets touched: ${markets}`,
+      kpiCostLabel: 'Max Rule Complexity',
+      kpiCostBad: 'Move math into billing service',
+      kpiCostOk: 'Clean declarative config (≤ 20)',
+      matrixTitle: '30-Cell Blast-Radius Diff (Country × Product Type × Channel)',
       matrixSub:
-        'Click any cell to inspect exact Before vs. After config values, blocked expansions, and Silent 200-OK contract diagnostics.',
+        'See every market affected by a PR before merging. Click any cell for exact Before vs. After checkout values.',
       colMarket: 'Market',
       colColumns: [
-        'Retail · App',
+        'Retail · iOS',
         'Retail · Web',
-        'Digital · App',
+        'Digital · iOS',
         'Digital · Web',
-        'B2B · App',
+        'B2B · iOS',
         'B2B · Web',
       ],
-      statusSilent200: 'SILENT 200-OK',
-      statusUnchanged: 'Unchanged',
-      statusDiff: (n, risk) => `${n} diff (${risk})`,
-      badgeBlockedExp: 'Blocked Exp',
+      statusSilent200: 'PRICE MISSING',
+      statusUnchanged: 'No Change',
+      statusDiff: (n, risk) => `${n} changed (${risk})`,
+      badgeBlockedExp: 'Rail Blocked',
       badgeFloorClamped: 'Floor Clamped',
       detailTitle: 'Cell Diff Detail',
-      detailNoDiff: 'No key values changed for this context cell.',
-      colDiffKey: 'Key',
-      colDiffRisk: 'Risk',
-      colDiffBefore: 'Before (Baseline)',
-      colDiffAfter: 'After (Proposed)',
-      colDiffNotes: 'Guardrail Notes',
-      noteBlockedExp: (items) => `Blocked expansion: ${items}`,
-      noteCleanDiff: 'Clean diff',
-      linterTitle: 'Static "Shadow-Transaction" Boundary Linter (dce lint)',
+      detailNoDiff: 'No config values changed for this checkout context.',
+      colDiffKey: 'Config Key',
+      colDiffRisk: 'Impact',
+      colDiffBefore: 'Before (Production)',
+      colDiffAfter: 'After (PR)',
+      colDiffNotes: 'CI Guardrail Notes',
+      noteBlockedExp: (items) => `Blocked unauthorized addition: ${items}`,
+      noteCleanDiff: 'Safe diff',
+      linterTitle: 'CI Guardrail Diagnostics (dce lint)',
       linterSub:
-        'Detects shadow transaction math, Silent 200-OK contract drops, cross-domain ACL breaches, missing TTL/owners, and raw attribute leaks.',
-      remediationLabel: 'Remediation:',
-      triageLabel: 'Triage →',
-      costTitle: 'Explanation Cost Scorer (Threshold = 20)',
-      costSub:
-        'Measures condition depth, cross-domain coupling, and expression complexity per rule.',
+        'Blocks inline pricing formulas, missing product card prices, cross-team writes, missing owners/TTLs, and statutory tax/3DS violations.',
+      remediationLabel: 'Fix:',
+      triageLabel: 'Route to →',
+      costTitle: 'Rule Complexity Budget (Max = 20)',
+      costSub: 'Prevents config files from turning into unmaintainable pricing scripts.',
       colRuleId: 'Rule ID',
       colDepth: 'Depth',
-      colXDom: 'X-Dom',
-      colExpr: 'Expr',
-      colTotal: 'Total',
-      promoTitle: 'Shared-Core Promotion Detector (≥ 3 Markets)',
+      colXDom: 'X-Team',
+      colExpr: 'Script',
+      colTotal: 'Score',
+      promoTitle: 'Duplicate Country Rules Ready to Merge (≥ 3 Markets)',
       promoSub:
-        'Identical regional overrides stabilized across ≥ 3 markets promote cleanly into global core.',
-      promoEmpty: 'All stabilized multi-market rules are already promoted to global core.',
-      promoMarkets: (n, list) => `Markets (${n}): ${list}`,
-      promoBtn: 'Promote to Global Core',
+        'When 3+ countries copy the exact same rule (like 24h instant refunds), promote it back to Global Default.',
+      promoEmpty: 'No duplicate country rules need cleanup right now.',
+      promoMarkets: (n, list) => `Copied in ${n} markets: ${list}`,
+      promoBtn: 'Promote to Global Default',
       promoNotice: (key, markets, count) =>
-        `Promoted "${key}" across [${markets}] into global core — retired ${count} regional override(s).`,
+        `Promoted "${key}" from [${markets}] into Global Default — retired ${count} duplicate country rule(s).`,
     },
     release: {
-      presetsLabel: 'Proposal Scenario:',
+      presetsLabel: 'Release Candidate:',
       presetLabels: {
-        uk_bnpl_rollout: 'UK BNPL Launch (Critical · 2-Person)',
-        jp_date_low: 'JP Date Format Copy (Low Risk · 1-Person)',
-        silent_200: 'Silent 200-OK Card (Auto-Rejected)',
+        uk_bnpl_rollout: 'UK BNPL Launch (2-Person Sign-Off)',
+        jp_date_low: 'JP Receipt Date Format (1-Person)',
+        silent_200: 'Broken Card Missing Price (Auto-Blocked)',
       },
-      title: 'Unpaywalled 10-State Release State Machine',
-      releaseLabel: 'Release',
-      riskLabel: 'Risk:',
-      twoPersonLabel: 'Two-Person Required:',
-      yes: 'YES',
-      no: 'NO',
-      btnValidate: '1. Submit → Validating',
-      btnAgentApprove: 'Test Agent Approval (Must Block)',
-      btnApproveDomain: '2a. Domain Owner Sign-Off',
-      btnApproveRegion: '2b. Regional Lead Sign-Off',
-      btnRollout: '3. Rollout Canary (10%)',
-      btnCanaryPass: '4a. Canary Pass → Active',
-      btnCanaryFail: '4b. Inject Silent-200 Drop → Auto Rollback',
-      btnRollback: 'Instant Snapshot Rollback',
-      btnRevise: 'Revise → Draft',
-      domainApprovalLabel: 'Domain Owner Approval:',
-      regionalApprovalLabel: 'Regional Lead Approval:',
+      title: 'Canary Rollout, Two-Person Sign-Off & Instant Rollback',
+      releaseLabel: 'Change',
+      riskLabel: 'Impact:',
+      twoPersonLabel: '2-Person Sign-Off:',
+      yes: 'REQUIRED',
+      no: '1-PERSON',
+      btnValidate: '1. Run CI Checks → Validating',
+      btnAgentApprove: 'Test AI Bot Approval (Must Block)',
+      btnApproveDomain: '2a. Payments Owner Sign-Off',
+      btnApproveRegion: '2b. UK/EU Lead Sign-Off',
+      btnRollout: '3. Start 10% Canary',
+      btnCanaryPass: '4a. Metrics Healthy → Promote 100%',
+      btnCanaryFail: '4b. Simulate Missing Price → Auto Rollback',
+      btnRollback: 'Instant Rollback',
+      btnRevise: 'Edit & Reopen Draft',
+      domainApprovalLabel: 'Team Owner Sign-Off:',
+      regionalApprovalLabel: 'Regional Lead Sign-Off:',
       pending: 'Pending',
       notRequiredLow: 'Not required (low risk)',
-      targetSnapshot: 'Target Snapshot:',
-      activeSnapshot: 'Active Production Snapshot:',
+      targetSnapshot: 'Candidate Hash:',
+      activeSnapshot: 'Live Production Hash:',
       none: 'none',
-      rollbackMttr: (ms) => `Rollback MTTR: ${ms}ms`,
-      auditTitle: 'Immutable Governance Audit Trail',
-      ofrepTitle: 'Active Snapshot → OpenFeature / OFREP v1 Bridge',
-      ofrepSub:
-        'Zero vendor lock-in: live active snapshot compiled to standard OFREP evaluation JSON.',
+      rollbackMttr: (ms) => `Rollback Time: ${ms}ms`,
+      auditTitle: 'Release Audit Log',
+      ofrepTitle: 'Live Production Snapshot → OpenFeature / OFREP v1',
+      ofrepSub: 'Standard OFREP JSON consumed by checkout SDKs with zero vendor lock-in.',
       ofrepWebSuffix: 'Web',
       notices: {
-        rejected: (reason) => `Rejected in Validating: ${reason}`,
-        validatedPass: (state) => `Passed static boundary linter → ${state}`,
-        lowRiskScheduled: 'Low-risk single-person approval satisfied → Scheduled.',
-        awaitingRegional: 'Domain Owner approved. Awaiting distinct Regional Lead sign-off.',
-        twoPersonComplete: 'Two-person approval complete (alice.commerce + claire.eu) → Scheduled.',
-        canaryLive: 'Canary live at 10% traffic; monitoring 5xx and HTTP-200 silent price drops.',
-        canaryPassed: 'All Canary guardrails passed (0 silent-200 drops) → Promoted to Active!',
+        rejected: (reason) => `Blocked by CI checks: ${reason}`,
+        validatedPass: (state) => `CI checks passed → ${state}`,
+        lowRiskScheduled: 'Low-risk single sign-off complete → Scheduled.',
+        awaitingRegional: 'Team owner approved. Waiting for a second distinct regional lead.',
+        twoPersonComplete: '2-person sign-off complete (alice.commerce + claire.eu) → Scheduled.',
+        canaryLive: 'Canary live on 10% of checkout traffic; watching 5xx and missing-price alerts.',
+        canaryPassed: 'Canary healthy (0 silent price drops) → Promoted to Active!',
         canaryBreach: (ms) =>
-          `Canary Guardrail Triggered (17 HTTP-200 silent price drops despite 0.03% 5xx) → Deterministic Rollback in ${ms}ms!`,
-        manualRollback: (ms) => `Rolled back to immutable baseline snapshot in ${ms}ms.`,
-        revisedDraft: 'Reopened in Draft with clean rules.',
+          `Canary Alert (17 checkouts missing price despite 0.03% 5xx) → Auto-rolled back in ${ms}ms!`,
+        manualRollback: (ms) => `Restored previous safe production snapshot in ${ms}ms.`,
+        revisedDraft: 'Reopened in Draft with fixed rules.',
       },
-      jpLowTitle: 'JP Product Card Date Format Copy Tweak (Low Risk)',
+      jpLowTitle: 'JP Receipt Date Format Tweak (Low Risk)',
     },
     prGate: {
       openBtn: 'CI PR Gate Snippet',
-      modalTitle: 'GitOps PR Gate · CI Workflow & CLI',
+      modalTitle: 'Add CI PR Guardrails to Your Repo',
       modalSubtitle:
-        'Drop this workflow into any repository to block shadow-tx logic, cross-domain ACL breaches, and Silent 200-OK contract drops before merge.',
+        'Drop this GitHub Actions workflow into your repository to block missing prices, 3DS bypasses, tax violations, and cross-team edits before merge.',
       closeBtn: 'Close',
       workflowTitle: '1. GitHub Actions Workflow',
       workflowPath: '.github/workflows/dce-lint.yml',
       workflowDesc:
-        'Ready-to-drop template from examples/github-action/dce-lint.yml. Runs dce lint --strict, 30-cell blast-radius diff, and shared-core promotion checks on pull requests.',
+        'Copy from examples/github-action/dce-lint.yml. Runs dce lint --strict and 30-cell checkout blast-radius diff on every pull request.',
       copyWorkflowBtn: 'Copy Workflow YAML',
-      cliTitle: '2. Local / CI CLI Gate Commands',
+      cliTitle: '2. Local / CI CLI Commands',
       cliDesc:
-        'Run directly via npx dce (when installed) or zero-install npx --package=domain-config-engine@^1.2.0 dce.',
+        'Run via npx dce (when installed) or zero-install npx --package=domain-config-engine@^1.3.0 dce.',
       copyCliBtn: 'Copy CLI Commands',
       copiedBtn: 'Copied ✓',
     },
   },
   zh: {
-    pageTitle: 'domain-config-engine — 四页签数据模型、真实案例与溯源浏览器',
-    subtitle: '四层隔离配置引擎 · 真实跨国行业案例 · 影子交易边界护栏 · 10 态灰度与回滚',
+    pageTitle: 'domain-config-engine — 多国结账配置演练台与 CI 门禁',
+    subtitle: '多国家结账规则 · 实时结账页预览 · CI PR 自动拦截 · 灰度与秒级回滚',
     githubRepo: 'GitHub 仓库',
     darkMode: '深色模式',
     lightMode: '浅色模式',
     langToggleLabel: '中文 / EN',
     resetDemo: '重置演示',
-    navAriaLabel: '功能页签导航',
+    navAriaLabel: '工作台页签导航',
     tabs: {
-      overview: '1. 数据模型与真实案例',
-      explorer: '2. 单次解析与溯源瀑布',
-      guardrails: '3. 边界护栏与爆炸半径',
-      release: '4. 10 态灰度与回滚',
+      overview: '1. 多国结账演练台',
+      explorer: '2. 配置矩阵与覆盖明细',
+      guardrails: '3. CI 护栏与爆炸半径',
+      release: '4. 灰度发布与回滚审计',
     },
     overview: {
-      heroEyebrow: '30 秒架构导览 · MECE 四页签',
-      heroTitle: '将“有哪些能力、法规怎么定、前端展示啥、何时灰度上线”彻底拆入四个隔离层',
-      heroLead:
-        '当国家、渠道、税费口径、支付通道和 UI 开关混在同一个无类型 JSON 里时，任何改动都难以预测爆炸半径。domain-config-engine 将三维矩阵一次性解析为不可变 DTO，并附带逐层溯源证据链。',
-      jumpDiagram: '四段式数据模型',
-      jumpWorked: '30 秒英国结账推演',
-      jumpCases: '三个真实行业案例',
-      diagramTitle: '30 秒读懂四段式数据模型',
-      diagramSubtitle:
-        '每次解析按（作用域层级 × 四层语义隔离 × 四种合并策略）单遍求值 → 产出带溯源的单元格与无节点 ID 契约 DTO。',
-      diagramParts: {
-        scopeTitle: '1. 作用域继承层级',
-        scopeItems: [
-          'global（全局默认核心）',
-          '→ region（na / eu / apac）',
-          '→ country（US / UK / JP / ID / SG）',
-          '→ channel（app / web）+ 业务切片',
-        ],
-        layersTitle: '2. 四个隔离配置层',
-        layersItems: [
-          '[L1] 能力层 Capability（布尔开关）',
-          '[L2] 业务策略 Policy（税率/支付/底线）',
-          '[L3] 展示层 Presentation（字段/格式）',
-          '[L4] 编排层 Orchestration（有界阶段）',
-        ],
-        mergeTitle: '3. 四种强类型合并策略',
-        mergeItems: [
-          'override — 子级覆盖父级',
-          'additive_union — 父级 ∪ 子级叠加',
-          'restricted_intersect — 父级 ∩ 子级缩减',
-          'locked_floor — 不可降级法规/风控底线',
-        ],
-        outputTitle: '4. 业务消费输出契约',
-        outputItems: [
-          '解析结果 + SHA-256 context_hash',
-          '逐层合并溯源瀑布流（Provenance）',
-          'Domain Consumer DTO（剥离规则 ID）',
-          'OpenFeature / OFREP v1 标准导出',
-        ],
+      hookBadge: '多国结账配置演练台',
+      hookLine:
+        "别再在业务代码里到处写 if (country === 'JP' && app === 'ios') — 按国家实时预览结账规则，并在上线前自动拦截错误配置 PR。",
+      hookMeta: '覆盖 5 大市场 (US/UK/JP/SG/ID) · 零运行时依赖 · GitHub Action PR 门禁',
+      controlsTitle: '1. 切换国家、端类型与大促上下文',
+      controlsSubtitle: '点击任意国家或开关，右侧迷你结账页面由配置引擎实时算出来。',
+      countryLabel: '国家 / 市场',
+      channelLabel: '端类型',
+      channelWeb: 'Web 网页',
+      channelApp: 'iOS App',
+      customerLabel: '客户等级',
+      tierStandard: '普通用户',
+      tierVip: 'VIP 会员',
+      promoLabel: '临时覆盖',
+      promoSwitch: '黑五大促 / 活动临时覆盖',
+      faultTitle: '2. 故意改坏试一试',
+      faultSubtitle: '点击下方危险配置 PR，看 CI 护栏如何在上线前直接拦住：',
+      faultButtons: {
+        skip_3ds_uk: {
+          label: '强行关闭英国 3DS 验证',
+          tag: 'PSD2 SCA',
+          ruleHint: '试图将英国 verification_floor 降为 0',
+        },
+        hide_tax_jp: {
+          label: '日本站关闭含税展示',
+          tag: '総額表示法',
+          ruleHint: '试图将日本 tax_display 改为税前价',
+        },
+        raise_cod_id: {
+          label: '印尼免实名拉高货到付款上限',
+          tag: '风控上限',
+          ruleHint: '试图将印尼 COD 拉高到 1500 万且跳过 KYC',
+        },
       },
-      mergeMatrixTitle: '四种合并策略如何拦截真实线上事故',
-      mergeRows: [
-        {
-          strategy: 'override',
-          rule: 'child ?? parent（最具体层级覆盖）',
-          solves: '币种（USD → GBP → JPY）、含税/税前展示口径、Shopify Market Metafields。',
-        },
-        {
-          strategy: 'additive_union',
-          rule: 'parent ∪ child（只增不减）',
-          solves: '合规声明叠层累加（GDPR + 英国消费者权益法 + App ATT）、目录集合。',
-        },
-        {
-          strategy: 'restricted_intersect',
-          rule: 'parent ∩ child（仅允许子级缩减，严禁越权新增）',
-          solves: '解决 Shopify 子市场不能扣减的缺口：英国从欧盟白名单减去 SEPA，并拦截 crypto_voucher。',
-        },
-        {
-          strategy: 'locked_floor',
-          rule: 'max(child, 法规/风控底线)',
-          solves: '阻止大促实验把 3DS 风控等级压低到 2 以下；日本强制加严至 3。',
-        },
+      prAlertBlocked: 'CI PR 门禁已拦截',
+      prAlertInvariantLabel: '违反的不变量',
+      prAlertBlastLabel: '波及范围',
+      prAlertTrafficText: (changed, total, pct, markets) =>
+        `波及 ${changed} / ${total} 个矩阵单元（影响约 ${pct}% 结账组合流量 · 市场：${markets}）`,
+      prAlertRevertBtn: '一键恢复安全配置',
+      prAlertInspectBtn: '去 CI 护栏矩阵查看详情 →',
+      checkoutCardTitle: '用户实际看到的结账页面长这样',
+      checkoutCardSub: '根据当前国家、端与客群配置实时渲染的结账卡片预览',
+      checkoutItemName: 'Studio 主动降噪无线耳机',
+      checkoutItemSku: 'SKU-ANC-400 · 数量 1',
+      checkoutSubtotalLabel: '商品小计',
+      checkoutTaxLabel: '税费展示口径',
+      checkoutTotalLabel: '应付总额',
+      checkoutPayMethodsLabel: '可用支付方式（可点击切换）',
+      checkoutSelectedMethodNote: (method) => `当前选用：${method}`,
+      checkoutBnplBadge: '已开启 0 息分期付款 (BNPL)',
+      checkoutCodLimitNote: (limitFormatted) => `货到付款上限：${limitFormatted}（须 KYC ≥ 2）`,
+      checkoutFraudBadgeLabel: '安全与风控校验',
+      checkoutBiometricBadge: 'iOS 面容生物识别验证',
+      checkoutPayCta: (total, method) => `使用 ${method} 支付 ${total}`,
+      checkoutBlockedPreviewWarn: '危险 PR 已被上线前拦截 — 下方展示受护栏保护后的安全行为',
+      checkoutReceiptFooterTitle: '本地化法定收据脚注',
+      checkoutRefundLabel: (hours) => `自助极速退款窗口：${hours} 小时`,
+      traceTitle: '条规覆盖链路（为什么是这个结果？）',
+      traceSubtitle: '每一层只展示被修改或收窄的键，业务代码零硬编码且不暴露内部 rule-id：',
+      traceInspectMatrixBtn: '查看全部 17 个配置键矩阵 →',
+      traceSdkLabel: '1 行 SDK 调用',
+      traceLayerLabels: [
+        '1. 全局默认',
+        '2. 国家 / 地区',
+        '3. 端类型',
+        '4. 客群与大促覆盖',
       ],
-      workedTitle: '30 秒推演示例（引擎实时求值）',
-      workedQuestion: '为什么英国结账页无需写一行国家 if-else，就能自动隐藏 SEPA 和货到付款（COD）？',
-      workedSubtitle:
-        '点击下方任意步骤，观察 commerce.payment.allowed_methods 如何从全球 7 种支付方式逐层确定性收敛到英国结账页。',
-      workedShowAll: '展开全部 4 步',
-      workedOpenInResolver: '在 Tab 2 解析器中实时查看 →',
-      workedDtoLabel: '交付给交易服务的消费契约 DTO（零国家分支判断）',
-      workedNoIfElse: '代码中零 country === "UK" 判断，且完全不暴露内部 rule-* 或 market.id。',
-      workedChannelLabel: '端类型',
+      traceNoOverride: '本层无额外覆盖',
       workedSteps: [
         {
-          stepTitle: '第 1 步 · 全局支付池种子',
+          stepTitle: '全局默认',
           scopeTag: 'global',
-          explanation: '全局交易域注册全部 7 种可用轨道（含印尼零售 COD 与日本便利店 Konbini）。',
+          explanation: '注册全部可用支付轨道、默认 USD 币种以及不可降级的 3DS 风控底线（= 2）。',
         },
         {
-          stepTitle: '第 2 步 · 收窄至欧盟大区',
-          scopeTag: 'region:eu',
-          explanation:
-            '欧盟 PSD2 策略执行 restricted_intersect，仅保留 [card, apple_pay, sepa, paypal]，减去 COD、Konbini 与 Google Pay。',
-        },
-        {
-          stepTitle: '第 3 步 · 英国依法减去 SEPA',
+          stepTitle: '大区与国家',
           scopeTag: 'country:UK',
-          explanation:
-            '直接填补 Shopify 子市场无法扣减的缺口，英国缩减为 [card, apple_pay, paypal]，SEPA 被干净剔除。',
+          explanation: '英国切换为 GBP、20% 含 VAT 标价，并用交集规则从欧盟白名单剔除 SEPA。',
         },
         {
-          stepTitle: '第 4 步 · 剥离节点 ID 输出 DTO',
-          scopeTag: 'Product Contract DTO',
-          explanation:
-            '结账服务只消费带 context_hash 的 values["commerce.payment.allowed_methods"]，零硬编码分支。',
+          stepTitle: '端类型差异',
+          scopeTag: 'channel:ios',
+          explanation: 'iOS App 自动注入 Face ID 生物识别步骤与 App Store ATT 隐私条款。',
+        },
+        {
+          stepTitle: '客群与大促',
+          scopeTag: 'promo / vip',
+          explanation: 'VIP 自动享 72 小时极速退款；黑五大促开启免息分期，但无法削弱 3DS 底线。',
         },
       ],
-      casesTitle: '三个经核验的真实行业案例',
-      casesSubtitle:
-        '引擎的每项护栏都源自公开披露的架构演进与线上故障复盘。点击任意案例卡片按钮，即可一键载入 Tab 2 解析器实时验证。',
-      pitfallLabel: '公开故障 / 架构缺口',
-      engineFixLabel: '本引擎解法',
-      sourcesLabel: '一手核验信源',
-      loadCaseBtn: '载入此案例到解析器',
-      marketMatrixTitle: '案例 3 速查矩阵 · 多国支付精度、异步确认、税费与法规底线',
-      marketMatrixSubtitle:
-        '覆盖 US / UK / JP / ID / SG（及 EU/DE SEPA 与 GDPR 基线）的真实技术与合规约束——点击任意国家即可跳至 Tab 2 实时解析。',
-      marketMatrixHeaders: [
-        '市场',
-        '币种与最小单位陷阱',
-        '支付通道与异步 Webhook',
-        '税费展示口径',
-        '不可降级法规底线（locked_floor）',
-        '查看解析',
-      ],
-      marketQuickLoad: '载入查看',
       marketRows: [
         {
           countryCode: 'US',
           market: '美国 US (NA)',
           currencyMinor: 'USD（2 位小数；最低 $0.50）',
-          paymentAsync: 'Cards + Link + ACH（最长 T+4 工作日异步到账）',
-          taxDisplay: '税前价（Wayfair 45 州+DC 经济关联）',
-          statutoryFloor: 'CCPA 退出权 · 短信营销书面同意',
+          paymentAsync: 'Card + Apple Pay + Google Pay + PayPal',
+          taxDisplay: '税前价（结账时按州计算消费税）',
+          statutoryFloor: '3DS 底线 = 2 · 服务与隐私条款',
         },
         {
           countryCode: 'UK',
           market: '英国 UK (EU)',
           currencyMinor: 'GBP（2 位小数；最低 £0.30）',
-          paymentAsync: 'Cards + Apple Pay + PayPal（已减去 SEPA）',
+          paymentAsync: 'Card + Apple Pay + PayPal（已减去 SEPA）',
           taxDisplay: '含税价（20% 标准 VAT）',
-          statutoryFloor: '14 天无理由撤回 · 英国消费者权益法 2015',
+          statutoryFloor: 'PSD2 3DS ≥ 2 · GDPR + 英国消费者权益法',
         },
         {
           countryCode: 'JP',
           market: '日本 JP (APAC)',
-          currencyMinor: 'JPY（零小数：¥500 即 500）',
-          paymentAsync: 'Cards + Apple Pay + Konbini（3 天有效期，异步回调）',
-          taxDisplay: '含税总额展示（10% 消费税）',
-          statutoryFloor: 'EMV 3DS 底线=3 · 特定商业交易法 11 & 12-6 条',
-        },
-        {
-          countryCode: 'ID',
-          market: '印尼 ID (APAC)',
-          currencyMinor: 'IDR（Adyen 0 位小数 vs Stripe 2 位末位 00）',
-          paymentAsync: 'Card + Google Pay + COD（数字商品自动剔除 COD）',
-          taxDisplay: '11% PPN 增值税',
-          statutoryFloor: 'PP 80/2019 印尼语披露 · UU PDP · Kominfo PSE',
+          currencyMinor: 'JPY（零小数：¥29,800）',
+          paymentAsync: 'Card + Apple Pay + 便利店 Konbini',
+          taxDisplay: '含税总额 税込（10% 消费税）',
+          statutoryFloor: 'EMV 3DS 底线 = 3 · 特定商业交易法披露',
         },
         {
           countryCode: 'SG',
           market: '新加坡 SG (APAC)',
           currencyMinor: 'SGD（2 位小数；最低 S$0.50）',
-          paymentAsync: 'Cards + PayNow 扫码 / GrabPay',
-          taxDisplay: '9% 含 GST 标价（发票须含 UEN）',
-          statutoryFloor: 'PDPA 隐私同意书 + 税务发票 UEN',
+          paymentAsync: 'Card + Apple Pay + Google Pay + PayNow + PayPal',
+          taxDisplay: '含税价（9% GST）',
+          statutoryFloor: '3DS 底线 = 2 · PDPA 隐私同意书',
+        },
+        {
+          countryCode: 'ID',
+          market: '印尼 ID (APAC)',
+          currencyMinor: 'IDR（Rp 2.990.000）',
+          paymentAsync: 'Card + Google Pay + COD（数字商品剔除 COD）',
+          taxDisplay: '11% PPN 增值税',
+          statutoryFloor: 'COD 上限 Rp 150 万 · Kominfo PSE 披露',
         },
       ],
     },
     explorer: {
       market: '国家市场',
       channel: '端类型',
-      industry: '行业',
-      userState: '用户状态',
+      industry: '商品类型',
+      userState: '客户等级',
       campaignStage: '活动阶段',
-      domain: '业务域筛选',
-      allDomains: '全部 5 个业务域',
-      scenario: '预设场景',
-      kpiContextLabel: '单遍上下文 RuntimeContext',
-      kpiLinterLabel: '静态边界检查器',
-      kpiLinterSub: '四层隔离与域写权限校验',
-      kpiCostLabel: '最高解释成本',
-      kpiCostBad: '已拦截影子交易逻辑',
-      kpiCostOk: '声明式配置预算健康',
-      kpiSilentLabel: '200-OK 静默故障风险',
-      kpiSilentBad: '缺少价格/契约兜底',
-      kpiSilentOk: '全部协议契约完整',
-      kpiPromoLabel: '可晋升共享核心（≥3 市场）',
+      domain: '负责团队',
+      allDomains: '全部 5 个团队',
+      scenario: 'PR 演练场景',
+      kpiContextLabel: '当前结账上下文',
+      kpiLinterLabel: 'CI 门禁校验状态',
+      kpiLinterSub: 'Schema、权限与法规底线校验',
+      kpiCostLabel: '规则复杂度评分',
+      kpiCostBad: '已拦截配置内算价脚本',
+      kpiCostOk: '纯声明式配置，健康可读',
+      kpiSilentLabel: '结账卡片丢字段风险',
+      kpiSilentBad: '缺失价格或币种字段',
+      kpiSilentOk: '结账必选字段完整',
+      kpiPromoLabel: '可收拢的跨国重复规则 (≥3)',
       kpiPromoSub: (n) => `当前活跃区域例外：${n} 条`,
       pass: '通过',
-      fail: '拦截',
+      fail: '已拦截',
       errShort: '错误',
       warnShort: '警告',
-      cellUnit: '个单元',
-      keyUnit: '个配置键',
-      snapshotTitle: '四层隔离配置实时快照',
-      snapshotSub: '点击任意配置键，在右侧查看不依赖内部节点 ID 的逐层继承瀑布流与下游契约。',
+      cellUnit: '个场景',
+      keyUnit: '项配置',
+      snapshotTitle: '当前上下文下的全部生效规则',
+      snapshotSub: '点击左侧任意配置项，右侧查看“全局 → 大区 → 国家 → 端”的覆盖过程及导出给结账服务的 JSON。',
       colKey: '配置键',
-      colDomain: '归属域',
-      colStrategy: '合并策略',
-      colBlast: '爆炸面',
-      colValue: '最终解析值',
-      colScope: '生效层级',
+      colDomain: '负责团队',
+      colStrategy: '合并方式',
+      colBlast: '影响面',
+      colValue: '最终生效值',
+      colScope: '胜出层级',
       guardrailTriggered: '触发护栏',
       ownerLabel: '负责人',
-      domainLabel: '归属域',
-      ttlLabel: '复核 TTL',
+      domainLabel: '团队',
+      ttlLabel: '复核日期',
       effectiveLabel: '最终生效值',
-      winningScopeLabel: '胜出作用域',
-      blastRadiusLabel: '爆炸半径',
-      blockedExpansionTitle: 'restricted_intersect 拦截越权扩权：',
-      blockedExpansionBody: (items) => `子市场试图引入父级白名单中不存在的选项 [${items}]。`,
-      lockedFloorTitle: 'locked_floor 底线强制生效：',
-      subtabProvenance: '继承溯源瀑布',
-      subtabContract: '领域消费契约 DTO',
+      winningScopeLabel: '胜出层级',
+      blastRadiusLabel: '影响范围',
+      blockedExpansionTitle: '已拦截越权新增支付方式：',
+      blockedExpansionBody: (items) => `子市场试图引入父级白名单里没有的通道 [${items}]。`,
+      lockedFloorTitle: '安全底线已锁定：',
+      subtabProvenance: '逐层覆盖明细',
+      subtabContract: '结账服务 DTO',
       subtabOfrep: 'OFREP v1 标志',
-      inputLabel: '输入值',
+      inputLabel: '规则输入',
       resultLabel: '合并结果',
-      shadowedTitle: '被覆盖或收窄的上级历史值',
-      contractIntro:
-        '只读领域消费契约（已剥离所有内部规则 ID；业务代码仅依赖强类型值与 context_hash）：',
-      ofrepIntro: '该配置键对应的 OpenFeature 远程求值协议（OFREP v1）标准输出：',
+      shadowedTitle: '被覆盖或收窄的上级规则',
+      contractIntro: '交付给结账/商品页服务的只读 JSON（已剥离内部 rule-id，按 context_hash 缓存）：',
+      ofrepIntro: '该配置键对应的标准 OpenFeature OFREP v1 返回格式：',
     },
     guardrails: {
-      presetsLabel: '规则集 / 故障注入预设：',
+      presetsLabel: '加载故障 / PR 变更预设：',
       presetLabels: {
-        uk_payment_narrowing: '英国交集缩减 + 底线钳制',
-        silent_200: '200-OK 静默丢价故障',
-        shadow_tx: '影子交易公式（成本=48）',
-        cross_domain: '跨域越权写 + 底线攻击',
-        uk_bnpl_rollout: '英国分期上线 + 核心晋升',
-        promoted: '应用三国共享核心晋升',
-        baseline: '健康基线',
+        uk_payment_narrowing: '英国塞入虚拟币 + 印尼降 3DS',
+        silent_200: '商品卡片漏配价格 (200 静默丢价)',
+        shadow_tx: '配置里写打折算价公式 (拦截)',
+        cross_domain: '增长活动擅改日本结算币种',
+        uk_bnpl_rollout: '英国上线分期 + 收拢退款规则',
+        promoted: '收拢三国一致的 24h 退款规则',
+        baseline: '健康基线配置',
       },
       editorKey: '目标配置键',
-      editorDomain: '写入域 (ACL)',
-      editorScope: '作用域',
-      editorScopePlaceholder: 'US / eu / web',
-      editorValue: '拟变更 JSON 值',
-      simulateBtn: '运行边界检查与爆炸矩阵',
-      invalidJson: 'JSON 格式非法',
-      kpiImpacted: '受影响矩阵单元',
-      kpiImpactedSub: '5 市场 × 3 行业 × 2 端',
-      kpiCritical: '关键级单元（资金/安全/隐私）',
-      kpiCriticalSub: (n) => `高风险单元：${n} 个`,
-      kpiSilent: '200-OK 静默故障数',
-      kpiSilentBad: '灰度前已被拦截',
-      kpiSilentOk: '零协议契约破坏',
-      kpiGate: '静态护栏与 ACL 门禁',
-      kpiGateApproved: '通过检查',
-      kpiGateBlocked: (n) => `已拒绝（${n} 项错误）`,
+      editorDomain: '修改团队',
+      editorScope: '生效范围',
+      editorScopePlaceholder: 'US / UK / JP / web',
+      editorValue: '拟修改的 JSON 值',
+      simulateBtn: '运行 PR 影响面与护栏检查',
+      invalidJson: 'JSON 格式有误',
+      kpiImpacted: '受影响的结账组合',
+      kpiImpactedSub: '5 国家 × 3 商品类型 × 2 端',
+      kpiCritical: '涉及资金/风控的单元',
+      kpiCriticalSub: (n) => `高影响单元：${n} 个`,
+      kpiSilent: '丢价格的异常卡片数',
+      kpiSilentBad: '上线前已拦截',
+      kpiSilentOk: '零卡片异常',
+      kpiGate: 'CI PR 合并门禁',
+      kpiGateApproved: '允许合并',
+      kpiGateBlocked: (n) => `禁止合并（${n} 项报错）`,
       kpiGateSub: (markets) => `波及市场：${markets}`,
-      kpiCostLabel: '峰值解释成本',
-      kpiCostBad: '须重构为插件或领域服务',
-      kpiCostOk: '处于声明式预算内（≤ 20）',
-      matrixTitle: '爆炸半径矩阵对比（市场 × 行业 × 端）',
-      matrixSub: '点击任意矩阵单元格，查看变更前后精确对比、越权拦截记录与 200-OK 静默故障诊断。',
+      kpiCostLabel: '最高规则复杂度',
+      kpiCostBad: '应写进后端计价服务而非配置',
+      kpiCostOk: '规则简洁可控（≤ 20）',
+      matrixTitle: '30 个结账场景爆炸半径对比（国家 × 商品类型 × 端）',
+      matrixSub: '合并 PR 前看清波及哪些国家与客户端，点击任意格子查看修改前后精确对比。',
       colMarket: '市场',
       colColumns: [
-        '零售 · App',
+        '零售 · iOS',
         '零售 · Web',
-        '数字 · App',
+        '数字 · iOS',
         '数字 · Web',
-        'B2B · App',
+        'B2B · iOS',
         'B2B · Web',
       ],
-      statusSilent200: '200 静默故障',
+      statusSilent200: '缺失价格',
       statusUnchanged: '无变化',
-      statusDiff: (n, risk) => `${n} 项变更 (${risk})`,
-      badgeBlockedExp: '拦截扩权',
+      statusDiff: (n, risk) => `${n} 项变化 (${risk})`,
+      badgeBlockedExp: '拦截新渠道',
       badgeFloorClamped: '底线钳制',
-      detailTitle: '单元格变更明细',
-      detailNoDiff: '当前上下文单元格无配置值发生变化。',
+      detailTitle: '场景变更明细',
+      detailNoDiff: '该结账场景下无配置发生变化。',
       colDiffKey: '配置键',
-      colDiffRisk: '风险面',
-      colDiffBefore: '变更前（基线）',
-      colDiffAfter: '变更后（提案）',
-      colDiffNotes: '护栏记录',
-      noteBlockedExp: (items) => `拦截越权扩权：${items}`,
+      colDiffRisk: '影响',
+      colDiffBefore: '变更前（线上）',
+      colDiffAfter: '变更后（PR）',
+      colDiffNotes: 'CI 护栏处理记录',
+      noteBlockedExp: (items) => `已拦截越权新增：${items}`,
       noteCleanDiff: '合规变更',
-      linterTitle: '静态“影子交易”边界检查器 (dce lint)',
-      linterSub:
-        '自动识别配置内算价公式、200-OK 静默契约破坏、跨域 ACL 越权、缺失 TTL/负责人及原始请求头泄漏。',
-      remediationLabel: '修复建议：',
-      triageLabel: '分流去向 →',
-      costTitle: '解释成本评分器（阈值 = 20）',
-      costSub: '量化每条规则的条件嵌套深度、跨域耦合度与表达式复杂度。',
+      linterTitle: 'CI 护栏诊断报告 (dce lint)',
+      linterSub: '自动拦截配置内算价脚本、漏配价格、跨团队越权改配置、缺少负责人/TTL 以及各国税费/3DS 违法变更。',
+      remediationLabel: '修复方式：',
+      triageLabel: '建议归属 →',
+      costTitle: '规则复杂度评分（上限 = 20）',
+      costSub: '防止配置文件里塞满嵌套条件与算价逻辑。',
       colRuleId: '规则 ID',
-      colDepth: '深度',
-      colXDom: '跨域',
-      colExpr: '表达式',
+      colDepth: '条件深度',
+      colXDom: '跨团队',
+      colExpr: '脚本',
       colTotal: '总分',
-      promoTitle: '共享核心晋升检测（≥ 3 个市场稳定重复）',
-      promoSub: '当相同区域例外在 ≥ 3 个市场稳定出现时，自动建议收拢回 global 全局核心。',
-      promoEmpty: '当前所有跨国一致规则均已晋升至全局核心。',
-      promoMarkets: (n, list) => `覆盖市场（${n} 个）：${list}`,
-      promoBtn: '一键晋升至全局核心',
+      promoTitle: '可收拢的跨国重复规则（≥ 3 个国家完全一致）',
+      promoSub: '当 3 个以上国家配了完全相同的值（如 24 小时退款），一键升回全局默认以减少重复维护。',
+      promoEmpty: '当前没有重复的跨国配置需要收拢。',
+      promoMarkets: (n, list) => `已在 ${n} 个市场重复配置：${list}`,
+      promoBtn: '收拢到全局默认',
       promoNotice: (key, markets, count) =>
-        `已将 "${key}" 从 [${markets}] 晋升至 global 全局核心，并清理 ${count} 条重复区域例外。`,
+        `已将 "${key}" 从 [${markets}] 收拢到全局默认，并清理了 ${count} 条重复国家规则。`,
     },
     release: {
-      presetsLabel: '发布提案场景：',
+      presetsLabel: '选择发布提案：',
       presetLabels: {
-        uk_bnpl_rollout: '英国分期上线（Critical · 双人审批）',
-        jp_date_low: '日本日期格式微调（Low · 单人审批）',
-        silent_200: '200-OK 丢价错误卡片（校验期自动驳回）',
+        uk_bnpl_rollout: '英国上线分期付款（高风险 · 须双人签批）',
+        jp_date_low: '日本小票日期格式微调（低风险 · 单人）',
+        silent_200: '漏配价格的商品卡片（校验自动拦截）',
       },
-      title: '无付费墙 10 状态发布治理机',
-      releaseLabel: '发布单',
-      riskLabel: '风险等级：',
-      twoPersonLabel: '强制双人审批：',
-      yes: '是',
-      no: '否',
-      btnValidate: '1. 提交静态校验 → Validating',
-      btnAgentApprove: '测试 AI Agent 审批（必拦截）',
-      btnApproveDomain: '2a. 业务域负责人签批',
-      btnApproveRegion: '2b. 区域负责人签批',
-      btnRollout: '3. 启动灰度 Canary (10%)',
-      btnCanaryPass: '4a. 灰度健康通过 → Active',
-      btnCanaryFail: '4b. 注入 200-OK 丢价 → 自动回滚',
-      btnRollback: '毫秒级快照回滚',
-      btnRevise: '修订重开 → Draft',
-      domainApprovalLabel: '业务域负责人签批：',
+      title: '10 态灰度发布、双人独立签批与秒级回滚',
+      releaseLabel: '变更单',
+      riskLabel: '影响级别：',
+      twoPersonLabel: '双人独立签批：',
+      yes: '必需',
+      no: '单人即可',
+      btnValidate: '1. 运行 CI 校验 → Validating',
+      btnAgentApprove: '测试 AI 自动审批（必须拦截）',
+      btnApproveDomain: '2a. 支付负责人签批',
+      btnApproveRegion: '2b. 英国区域负责人签批',
+      btnRollout: '3. 开启 10% 灰度放量',
+      btnCanaryPass: '4a. 指标正常 → 全量生效',
+      btnCanaryFail: '4b. 模拟线上丢价格 → 自动回滚',
+      btnRollback: '立即回滚上一版本',
+      btnRevise: '退回修改草稿',
+      domainApprovalLabel: '支付团队签批：',
       regionalApprovalLabel: '区域负责人签批：',
       pending: '待签批',
       notRequiredLow: '无需（低风险变更）',
-      targetSnapshot: '目标快照：',
-      activeSnapshot: '线上生效快照：',
+      targetSnapshot: '候选版本：',
+      activeSnapshot: '线上生效版本：',
       none: '无',
-      rollbackMttr: (ms) => `回滚耗时 MTTR：${ms}ms`,
-      auditTitle: '不可变治理审计日志',
-      ofrepTitle: '线上生效快照 → OpenFeature / OFREP v1 桥接',
-      ofrepSub: '零厂商锁定：将当前 Active 快照即时编译为标准 OFREP 求值 JSON。',
+      rollbackMttr: (ms) => `回滚耗时：${ms}ms`,
+      auditTitle: '发布与回滚审计流水',
+      ofrepTitle: '线上生效配置 → OpenFeature / OFREP v1 导出',
+      ofrepSub: '直接输出标准 OFREP JSON 供结账服务 SDK 拉取，无平台锁定。',
       ofrepWebSuffix: 'Web 端',
       notices: {
-        rejected: (reason) => `静态校验阶段已驳回：${reason}`,
-        validatedPass: (state) => `静态边界检查全部通过 → ${state}`,
+        rejected: (reason) => `CI 校验未通过，已驳回：${reason}`,
+        validatedPass: (state) => `CI 检查通过 → ${state}`,
         lowRiskScheduled: '低风险单人签批完成 → Scheduled（已排期）。',
-        awaitingRegional: '业务域负责人已签批，等待另一位区域负责人独立签批。',
+        awaitingRegional: '团队负责人已签批，还需另一位区域负责人独立签批。',
         twoPersonComplete: '双人独立签批完成（alice.commerce + claire.eu）→ Scheduled。',
-        canaryLive: 'Canary 灰度已放量 10% 流量；持续监测 5xx 与 HTTP-200 静默丢价指标。',
-        canaryPassed: '灰度护栏全部通过（0 次 200 静默丢价）→ 已正式切换为 Active！',
+        canaryLive: '已对 10% 结账流量灰度放量；正在监测 5xx 与静默丢价格告警。',
+        canaryPassed: '灰度指标健康（0 次丢价格）→ 已正式全量生效！',
         canaryBreach: (ms) =>
-          `触发灰度护栏熔断（5xx 仅 0.03%，但检测到 17 次 200 静默丢价）→ ${ms}ms 内完成确定性回滚！`,
-        manualRollback: (ms) => `已在 ${ms}ms 内回滚至上一个不可变基线快照。`,
-        revisedDraft: '已用干净规则重新打开为 Draft 草稿。',
+          `触发灰度熔断（5xx 仅 0.03%，但检测到 17 次结账漏展示价格）→ ${ms}ms 内自动回滚！`,
+        manualRollback: (ms) => `已在 ${ms}ms 内回滚到上一个安全版本。`,
+        revisedDraft: '已用修复后的规则重新打开为草稿。',
       },
-      jpLowTitle: '日本商品卡片日期格式微调（低风险）',
+      jpLowTitle: '日本小票日期格式微调（低风险）',
     },
     prGate: {
       openBtn: '复制 PR 门禁配置',
-      modalTitle: 'GitOps PR 门禁 · CI 工作流与 CLI 命令',
+      modalTitle: '把 CI PR 门禁接入你的代码仓库',
       modalSubtitle:
-        '将下方工作流放入任意仓库，即可在合并前自动拦截影子交易逻辑、跨域 ACL 越权与 200-OK 静默丢价故障。',
+        '把下方 GitHub Actions 工作流放到你的仓库里，即可在合并 PR 前自动拦截漏配价格、跳过 3DS、违法税费展示和跨团队越权改配置。',
       closeBtn: '关闭',
       workflowTitle: '1. GitHub Actions PR 门禁工作流',
       workflowPath: '.github/workflows/dce-lint.yml',
       workflowDesc:
-        '对应仓库 examples/github-action/dce-lint.yml，开箱即用。PR 变更配置时自动执行 dce lint --strict、30 单元爆炸半径对比与共享核心晋升检测。',
-      copyWorkflowBtn: '一键复制 Workflow YAML',
-      cliTitle: '2. 本地与 CI CLI 门禁命令',
+        '对应仓库 examples/github-action/dce-lint.yml。PR 提交配置改动时自动运行 dce lint --strict 与 30 场景爆炸半径检查。',
+      copyWorkflowBtn: '复制 Workflow YAML',
+      cliTitle: '2. 本地与 CI 命令行检查',
       cliDesc:
-        '在已安装依赖的仓库直接运行 npx dce，或无需预先安装直接运行 npx --package=domain-config-engine@^1.2.0 dce。',
-      copyCliBtn: '一键复制 CLI 命令',
+        '在已安装依赖的仓库运行 npx dce，或零安装直接运行 npx --package=domain-config-engine@^1.3.0 dce。',
+      copyCliBtn: '复制 CLI 命令',
       copiedBtn: '已复制 ✓',
     },
   },
@@ -1035,24 +990,24 @@ export function localizeLayer(layer: ConfigLayer, lang: UiLang): string {
   if (lang === 'en') {
     switch (layer) {
       case 'capability':
-        return '1. Capability';
+        return '1. Feature Switches';
       case 'business_policy':
-        return '2. Business Policy';
+        return '2. Market & Payment Rules';
       case 'presentation':
-        return '3. Presentation';
+        return '3. Checkout UI Fields';
       case 'orchestration':
-        return '4. Orchestration';
+        return '4. Checkout Steps';
     }
   }
   switch (layer) {
     case 'capability':
-      return '1. 能力层 (Capability)';
+      return '1. 功能开关 (Capability)';
     case 'business_policy':
-      return '2. 业务策略层 (Policy)';
+      return '2. 市场与支付规则 (Policy)';
     case 'presentation':
-      return '3. 展示层 (Presentation)';
+      return '3. 结账 UI 展示 (Presentation)';
     case 'orchestration':
-      return '4. 编排层 (Orchestration)';
+      return '4. 结账流程步骤 (Orchestration)';
   }
 }
 
@@ -1060,35 +1015,53 @@ export function localizeDomain(domain: DomainName, lang: UiLang): string {
   if (lang === 'en') return domain;
   switch (domain) {
     case 'commerce':
-      return '交易域 commerce';
+      return '交易团队 commerce';
     case 'search':
-      return '搜索域 search';
+      return '搜索团队 search';
     case 'growth':
-      return '增长域 growth';
+      return '增长团队 growth';
     case 'operations':
-      return '运营域 operations';
+      return '合规运营 operations';
     case 'content':
-      return '内容域 content';
+      return '内容本地化 content';
   }
 }
 
 export function localizeIndustry(ind: IndustryCode, lang: UiLang): string {
-  if (lang === 'en') return ind;
+  if (lang === 'en') {
+    switch (ind) {
+      case 'retail':
+        return 'Physical Retail';
+      case 'digital_goods':
+        return 'Digital Goods';
+      case 'b2b':
+        return 'B2B Invoice';
+    }
+  }
   switch (ind) {
     case 'retail':
-      return '零售 (retail)';
+      return '实物零售 (retail)';
     case 'digital_goods':
       return '数字商品 (digital_goods)';
     case 'b2b':
-      return '企业 B2B (b2b)';
+      return '企业采购 (b2b)';
   }
 }
 
 export function localizeUserState(u: UserStateCode, lang: UiLang): string {
-  if (lang === 'en') return u;
+  if (lang === 'en') {
+    switch (u) {
+      case 'anonymous':
+        return 'Standard Guest';
+      case 'member':
+        return 'Signed-In Member';
+      case 'vip':
+        return 'VIP Tier';
+    }
+  }
   switch (u) {
     case 'anonymous':
-      return '访客 (anonymous)';
+      return '普通访客 (anonymous)';
     case 'member':
       return '注册会员 (member)';
     case 'vip':
@@ -1100,17 +1073,17 @@ export function localizeBlastRadius(br: BlastRadius, lang: UiLang): string {
   if (lang === 'en') return br;
   switch (br) {
     case 'money':
-      return '资金 money';
+      return '资金/计价 money';
     case 'entitlement':
       return '权益 entitlement';
     case 'safety':
-      return '风控 safety';
+      return '风控安全 safety';
     case 'privacy':
-      return '隐私 privacy';
+      return '合规隐私 privacy';
     case 'high_traffic':
-      return '高流量 high_traffic';
+      return '核心流量 high_traffic';
     case 'cosmetic':
-      return '展示 cosmetic';
+      return '文案格式 cosmetic';
   }
 }
 
@@ -1134,17 +1107,17 @@ export function localizeAction(action: MergeAction, lang: UiLang): string {
   if (lang === 'en') return action;
   switch (action) {
     case 'seed':
-      return '种子初始化';
+      return '默认值初始化';
     case 'override':
       return '覆盖 override';
     case 'union':
-      return '并集追加 union';
+      return '叠加条款 union';
     case 'intersect':
-      return '交集缩减 intersect';
+      return '缩减允许项 intersect';
     case 'locked_clamp':
-      return '底线钳制 clamp';
+      return '底线强制锁定 clamp';
     case 'blocked_expansion':
-      return '拦截越权扩权';
+      return '拦截新增渠道';
     case 'unchanged':
       return '保持不变';
   }
@@ -1154,32 +1127,32 @@ export function localizeScenarioTitle(id: DemoScenarioId, lang: UiLang): string 
   if (lang === 'en') {
     switch (id) {
       case 'baseline':
-        return 'Governed Baseline (Clean)';
+        return 'Healthy Production Config';
       case 'uk_payment_narrowing':
-        return 'Merge Guardrails: Intersect + Floor Clamp';
+        return 'Fault: UK Rogue Crypto + ID 3DS Bypass';
       case 'uk_bnpl_rollout':
-        return 'UK BNPL Rollout + Core Promotion';
+        return 'PR: UK BNPL Launch + Refund Merge';
       case 'silent_200':
-        return 'Fault: Silent 200-OK Price Drop';
+        return 'Fault: Missing Price on Web Cards';
       case 'shadow_tx':
-        return 'Fault: Shadow-Transaction Formula';
+        return 'Fault: Inline Promo Math in UI Config';
       case 'cross_domain':
-        return 'Fault: Cross-Domain Growth Override';
+        return 'Fault: Growth Overwrites JPY Currency';
     }
   }
   switch (id) {
     case 'baseline':
-      return '合规多市场基线（健康）';
+      return '健康生产基线';
     case 'uk_payment_narrowing':
-      return '合并护栏：交集拦截扩权 + 底线钳制';
+      return '故障演练：英国塞入虚拟币 + 印尼降 3DS';
     case 'uk_bnpl_rollout':
-      return '英国分期上线 + 共享核心晋升';
+      return '正常 PR：英国上线分期 + 收拢退款规则';
     case 'silent_200':
-      return '故障注入：200-OK 静默丢价';
+      return '故障演练：Web 商品卡片漏配价格';
     case 'shadow_tx':
-      return '故障注入：影子交易算价公式';
+      return '故障演练：在展示配置里写算价公式';
     case 'cross_domain':
-      return '故障注入：跨域越权覆盖与底线削弱';
+      return '故障演练：增长活动擅改日本结算币种';
   }
 }
 
@@ -1187,19 +1160,19 @@ export function localizeMergeTraceNote(step: MergeTraceStep, lang: UiLang): stri
   if (lang === 'en') return step.note;
   switch (step.action) {
     case 'seed':
-      return `按 Schema 默认值初始化（合并策略：${step.scope_label}）`;
+      return `按 Schema 默认值初始化（策略：${step.scope_label}）`;
     case 'blocked_expansion':
-      return `已按父级白名单执行交集缩减，并拦截未授权新增项 [${(step.blocked_items ?? []).join(', ')}]`;
+      return `按父级允许列表交集缩减，并拦截未授权新增项 [${(step.blocked_items ?? []).join(', ')}]`;
     case 'locked_clamp':
-      return `尝试降低安全/合规底线已被 locked_floor 强制钳制，继续维持受保护底线`;
+      return `试图降低安全底线，已被 locked_floor 强制锁回安全值`;
     case 'intersect':
-      return `在 ${step.scope_label} 执行 restricted_intersect，从父级允许列表中合法剔除冗余项`;
+      return `在 ${step.scope_label} 缩减父级允许列表，移除不适用的选项`;
     case 'union':
-      return `在 ${step.scope_label} 通过 additive_union 累加追加必选合规条款`;
+      return `在 ${step.scope_label} 追加当地法定合规声明`;
     case 'override':
-      return `在 ${step.scope_label} 生效局部覆盖（或加严安全底线）`;
+      return `在 ${step.scope_label} 应用局部覆盖（或提高安全等级）`;
     case 'unchanged':
-      return `${step.scope_label} 规则与当前继承结果一致，未改变有效集合`;
+      return `${step.scope_label} 与上级配置一致，结果不变`;
   }
 }
 
@@ -1209,13 +1182,13 @@ export function localizeShadowReason(sv: ShadowedValue, lang: UiLang): string {
     return `被 ${sv.reason.replace('Overridden by ', '')} 覆盖`;
   }
   if (sv.reason.startsWith('Narrowed at ')) {
-    return `在 ${sv.reason.replace('Narrowed at ', '')} 被交集收窄`;
+    return `在 ${sv.reason.replace('Narrowed at ', '')} 被交集缩减`;
   }
   if (sv.reason.startsWith('Blocked downgrade')) {
-    return `越权降低底线尝试已被 locked_floor 拦截`;
+    return `降级尝试已被 locked_floor 拦截`;
   }
   if (sv.reason.startsWith('Raised floor')) {
-    return `安全底线被子市场主动加严`;
+    return `安全底线被当地法规主动提高`;
   }
   return sv.reason;
 }
@@ -1228,7 +1201,7 @@ export function localizeLockReason(reason: string, lang: UiLang): string {
   }
   const blockMatch = reason.match(/Blocked downgrade to (\d+) at (.+); locked floor is (\d+)/);
   if (blockMatch) {
-    return `已拦截 ${blockMatch[2]} 将底线降级为 ${blockMatch[1]} 的尝试，强制维持 locked_floor = ${blockMatch[3]}`;
+    return `已拦截 ${blockMatch[2]} 将安全等级降为 ${blockMatch[1]} 的修改，强制维持底线 = ${blockMatch[3]}`;
   }
   return reason;
 }
@@ -1241,60 +1214,70 @@ export function localizeDiagnostic(
     return { message: d.message, remediation: d.remediation };
   }
   switch (d.code) {
+    case 'DCE_STATUTORY_TAX_DISPLAY':
+      return {
+        message: `违反当地含税展示法规（${d.key}）：日本/英国/新加坡依法必须展示含税总价（如日本税込），不能改为 tax_exclusive。`,
+        remediation: `保持 commerce.tax.display_mode 为 "vat_inclusive"。`,
+      };
+    case 'DCE_RISK_CEILING_EXCEEDED':
+      return {
+        message: `超过免实名风控上限（${d.rule_id ?? d.key}）：货到付款（COD）额度超过了免 KYC 上限 Rp 3,000,000。`,
+        remediation: `将 COD 限额保持在 Rp 3,000,000 以内，或要求强制实名认证（verification_floor >= 3）。`,
+      };
     case 'DCE_SHADOW_TRANSACTION':
       return {
-        message: `规则 "${d.rule_id ?? d.key}"（${d.layer ?? 'config'}）触发影子交易反模式：试图在配置层直接计算价格、优惠或条件交易数学。`,
-        remediation: `从配置层移除算价/脚本表达式，将该行为逻辑下沉至独立 Plugin 插件或交易领域模型。`,
+        message: `规则 "${d.rule_id ?? d.key}" 试图在配置里直接写打折或算价公式。`,
+        remediation: `把算价逻辑从配置中移出，放到结账计价服务或独立插件中。`,
       };
     case 'DCE_EXPLANATION_COST_EXCEEDED':
       return {
-        message: `规则 "${d.rule_id ?? d.key}" 的解释成本达到 ${d.explanation_cost ?? '>20'}（超过上限 20），配置已演变为隐蔽代码。`,
-        remediation: `拆分嵌套条件与跨域依赖，或按分流决策树重构为独立插件 / 领域服务。`,
+        message: `规则 "${d.rule_id ?? d.key}" 复杂度达到 ${d.explanation_cost ?? '>20'}（超过上限 20），配置已经变成隐蔽代码。`,
+        remediation: `拆分嵌套条件，或把复杂分支移回业务代码实现。`,
       };
     case 'DCE_EXPLANATION_COST_ELEVATED':
       return {
-        message: `规则 "${d.rule_id ?? d.key}" 的解释成本偏高（${d.explanation_cost ?? '>12'}）。`,
-        remediation: `建议精简条件切片，或将结构差异抽离为显式协议（Protocol）。`,
+        message: `规则 "${d.rule_id ?? d.key}" 复杂度偏高（${d.explanation_cost ?? '>12'}）。`,
+        remediation: `建议精简条件组合，避免规则之间互相耦合。`,
       };
     case 'DCE_RAW_ATTRIBUTE_LEAK':
       return {
-        message: `规则 "${d.rule_id ?? d.key}" 直接读取原始请求属性（如请求头/IP），绕过了入口统一的 RuntimeContext。`,
-        remediation: `在边缘网关一次性解析为不可变 RuntimeContext，禁止在配置规则里重复解析原始请求头。`,
+        message: `规则 "${d.rule_id ?? d.key}" 直接读取原始 HTTP 请求头或 IP，绕过了统一上下文解析。`,
+        remediation: `在入口统一解析为国家/端上下文，禁止规则里直接读原始请求头。`,
       };
     case 'DCE_SILENT_200_CONTRACT_DROP':
       return {
-        message: `检测到 HTTP 200-OK 静默故障风险（${d.key}）：开启结账能力时却删掉了强制展示字段（price / currency）且未声明降级协议。`,
-        remediation: `恢复 price 与 currency 等必选契约字段，或在 Protocol 层提供类型化兜底展示。`,
+        message: `结账卡片漏字段风险（${d.key}）：结账开启时却删掉了必选的 price / currency 字段，接口仍返回 200 OK 但用户看不见价格。`,
+        remediation: `恢复 price 和 currency 字段，或在展示协议里提供兜底字段。`,
       };
     case 'DCE_SILENT_200_ZERO_SUPPLY':
       return {
-        message: `检测到 HTTP 200-OK 零供给故障（${d.key}）：交集运算后可用支付方式被削减为空集。`,
-        remediation: `确保 restricted_intersect 在各市场至少保留一种有效支付轨道。`,
+        message: `无可用支付方式风险（${d.key}）：缩减后可用支付通道变成空集，用户无法完成付款。`,
+        remediation: `确保每个市场至少保留一种可用支付方式。`,
       };
     case 'DCE_SILENT_200_ORCHESTRATION_BYPASS':
       return {
-        message: `编排安全失败（${d.key}）：执行阶段序列缺少必需阶段或 render 越过了 policy_eval。`,
-        remediation: `保持有界 DAG 执行顺序：必须在 policy_eval 与 protocol_shape 之后再进入 render。`,
+        message: `结账流程顺序错误（${d.key}）：跳过了必需的校验步骤或直接进入了渲染阶段。`,
+        remediation: `保留必须的执行顺序：必须在 policy_eval 与 protocol_shape 之后再渲染。`,
       };
     case 'DCE_CROSS_DOMAIN_WRITE':
       return {
-        message: `域写权限 ACL 越权：规则 "${d.rule_id ?? d.key}" 所属的 "${d.domain}" 域无权改写 "${d.key}"。`,
-        remediation: `跨业务域协作请输出 "${d.domain}.*" 只读上下文信号，严禁直接篡改交易域核心策略。`,
+        message: `跨团队越权修改："${d.domain}" 团队无权改动由其他团队负责的 "${d.key}"。`,
+        remediation: `不要直接改交易团队的币种或风控规则，请只修改本团队名下的活动横幅等配置。`,
       };
     case 'DCE_LOCKED_FLOOR_VIOLATION':
       return {
-        message: `底线锁冲突：规则 "${d.rule_id ?? d.key}" 试图将 "${d.key}" 降至受保护的 locked_floor 以下。`,
-        remediation: `保持数值不低于合规安全底线；促销活动或区域覆盖不得削弱风控门槛。`,
+        message: `安全底线锁拦截：规则 "${d.rule_id ?? d.key}" 试图把 "${d.key}" 降到强制底线以下（如关闭 3DS / KYC）。`,
+        remediation: `保持安全等级不低于强制底线，促销或局部实验不得关闭风控验证。`,
       };
     case 'DCE_SHARED_CORE_PROMOTION':
       return {
-        message: `键 "${d.key}" 在 ≥ 3 个市场稳定出现完全一致的区域例外配置，已满足“共享核心晋升”条件。`,
-        remediation: `点击右侧“一键晋升至全局核心”或执行 dce promote --key ${d.key}，收拢重复区域规则。`,
+        message: `配置键 "${d.key}" 在 3 个以上国家配了完全相同的值，可收拢回全局默认。`,
+        remediation: `点击右侧“收拢到全局默认”或运行 dce promote --key ${d.key}。`,
       };
     case 'DCE_ZERO_HIT_STALE_RULE':
       return {
-        message: `规则 "${d.rule_id ?? d.key}" 近 30 天命中数为 0，属于僵尸/过期规则候选。`,
-        remediation: `核查流量路由后将其流转至 Deprecated / Archived 归档清理。`,
+        message: `规则 "${d.rule_id ?? d.key}" 近 30 天命中次数为 0，属于过期配置。`,
+        remediation: `确认无流量使用后归档清理。`,
       };
     default:
       return { message: d.message, remediation: d.remediation };
@@ -1330,43 +1313,43 @@ export function localizeReleaseState(st: ReleaseState, lang: UiLang): string {
 export function localizeAuditNote(ev: ReleaseAuditEvent, lang: UiLang): string {
   if (lang === 'en') return ev.note;
   if (ev.note.includes('Seeded initial verified active snapshot')) {
-    return '初始化已验证的基线生效快照';
+    return '初始化已验证的线上基线配置快照';
   }
   if (ev.note.includes('Author created Draft release')) {
-    return '作者创建 Draft 发布草案';
+    return '工程师创建 Draft 发布草稿';
   }
   if (ev.note.includes('Agent submitted Draft proposal')) {
-    return 'AI Agent 提交 Draft 提案（必须由人类工程师审批）';
+    return 'AI Agent 提交 Draft 提案（必须由人类负责人审批）';
   }
   if (ev.note.includes('Entered automated static boundary linter')) {
-    return '进入自动静态边界检查与 200-OK 静默故障验证';
+    return '进入 CI 自动校验与丢价格静默故障检查';
   }
   if (ev.note.startsWith('Lint passed')) {
-    return '静态边界检查通过，进入待双人签批阶段';
+    return 'CI 检查通过，进入待签批阶段';
   }
   if (ev.note.includes('awaiting second distinct sign-off')) {
-    return '已记录首位负责人签批，等待另一位独立签批人确认';
+    return '已记录首位负责人签批，等待另一位区域负责人独立签批';
   }
   if (ev.note.startsWith('Two-person approval satisfied')) {
     return '双人独立签批完成，发布单已进入 Scheduled 排期';
   }
   if (ev.note.startsWith('Single-owner low-risk approval')) {
-    return '低风险单人审批通过，发布单已进入 Scheduled 排期';
+    return '低风险单人签批完成，发布单已进入 Scheduled 排期';
   }
   if (ev.note.startsWith('Started canary rollout')) {
-    return '已启动 10% 流量 Canary 灰度发布，持续监控 5xx 与静默丢价指标';
+    return '已开启 10% 结账流量灰度，持续监测 5xx 与静默丢价指标';
   }
   if (ev.note.startsWith('Canary guardrails passed')) {
-    return 'Canary 护栏全部通过（0 次 200 静默丢价），正式切流为 Active';
+    return '灰度护栏全部通过（0 次漏展示价格），已全量切流生效';
   }
   if (ev.note.startsWith('Superseded by')) {
-    return `已被新发布 ${ev.note.replace('Superseded by ', '')} 接替并标记为 Deprecated`;
+    return `已被新版本 ${ev.note.replace('Superseded by ', '')} 接替并标记为弃用`;
   }
   if (ev.note.includes('Canary guardrail breach') || ev.note.includes('Manual incident rollback')) {
-    return '触发 Canary 护栏告警或人工指令，已瞬间回滚至上一个不可变快照';
+    return '触发灰度熔断或人工回滚指令，已瞬间恢复上一个安全快照';
   }
   if (ev.note.includes('Reopened in Draft')) {
-    return '已使用修订后规则重新开启为 Draft 状态';
+    return '已用修复后的规则重新打开为草稿';
   }
   return ev.note;
 }

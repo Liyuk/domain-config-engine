@@ -95,7 +95,7 @@ export const DEMO_SCHEMAS: readonly ConfigSchemaKey[] = [
     blast_radius: 'money',
     carrier_type: 'parameter',
     owner: 'commerce-payments-lead',
-    default_value: ['card', 'apple_pay', 'google_pay', 'paypal', 'cod', 'konbini', 'sepa'],
+    default_value: ['card', 'apple_pay', 'google_pay', 'paypal', 'cod', 'konbini', 'paynow', 'sepa'],
     description:
       'Allowlist of payment rails; child markets can narrow via restricted_intersect without expanding parent constraints.',
   },
@@ -125,6 +125,19 @@ export const DEMO_SCHEMAS: readonly ConfigSchemaKey[] = [
     owner: 'commerce-risk-lead',
     default_value: 2,
     description: 'Minimum mandatory 3DS/KYC verification level (cannot be weakened below floor=2).',
+  },
+  {
+    key: 'commerce.cod.max_order_idr',
+    owning_domain: 'commerce',
+    layer: 'business_policy',
+    merge_strategy: 'override',
+    value_type: 'number',
+    ttl_or_review_date: '2027-12-31',
+    blast_radius: 'money',
+    carrier_type: 'parameter',
+    owner: 'commerce-risk-lead',
+    default_value: 1500000,
+    description: 'Maximum Cash-on-Delivery order ceiling in IDR without verified KYC.',
   },
   {
     key: 'commerce.refund.auto_approve_window_hours',
@@ -236,7 +249,7 @@ export const DEMO_BASELINE_RULES: readonly ConfigRule[] = [
     key: 'commerce.payment.allowed_methods',
     author_domain: 'commerce',
     scope: { level: 'global', value: 'global' },
-    value: ['card', 'apple_pay', 'google_pay', 'paypal', 'cod', 'konbini', 'sepa'],
+    value: ['card', 'apple_pay', 'google_pay', 'paypal', 'cod', 'konbini', 'paynow', 'sepa'],
     owner: 'commerce-payments-lead',
     ttl_or_review_date: '2027-06-30',
     rationale: 'Global supported settlement rails pool before regional narrowing.',
@@ -485,6 +498,17 @@ export const DEMO_BASELINE_RULES: readonly ConfigRule[] = [
     hits_30d: 4400,
   },
   {
+    id: 'rule-id-cod-ceiling',
+    key: 'commerce.cod.max_order_idr',
+    author_domain: 'commerce',
+    scope: { level: 'country', value: 'ID' },
+    value: 1500000,
+    owner: 'id-risk-lead',
+    ttl_or_review_date: '2027-12-31',
+    rationale: 'Indonesia Cash-on-Delivery ceiling Rp 1,500,000 without KYC.',
+    hits_30d: 19800,
+  },
+  {
     id: 'rule-id-disclosures',
     key: 'operations.compliance.disclosures',
     author_domain: 'operations',
@@ -524,10 +548,10 @@ export const DEMO_BASELINE_RULES: readonly ConfigRule[] = [
     key: 'commerce.payment.allowed_methods',
     author_domain: 'commerce',
     scope: { level: 'country', value: 'SG' },
-    value: ['card', 'apple_pay', 'google_pay', 'paypal'],
+    value: ['card', 'apple_pay', 'google_pay', 'paynow', 'paypal'],
     owner: 'sg-payments-lead',
     ttl_or_review_date: '2027-06-30',
-    rationale: 'Singapore cashless rails.',
+    rationale: 'Singapore cashless rails including PayNow QR.',
     hits_30d: 19600,
   },
   {
@@ -628,6 +652,68 @@ export const DEMO_BASELINE_RULES: readonly ConfigRule[] = [
     ttl_or_review_date: '2027-06-30',
     rationale: 'Mobile checkout injects bounded biometric_gate stage after policy_eval.',
     hits_30d: 95200,
+  },
+
+  // Customer tier & Black Friday promo overrides
+  {
+    id: 'rule-vip-refund-window',
+    key: 'commerce.refund.auto_approve_window_hours',
+    author_domain: 'commerce',
+    scope: { level: 'global', value: 'global' },
+    facets: { user_state: 'vip' },
+    value: 72,
+    owner: 'commerce-settlement-lead',
+    ttl_or_review_date: '2027-12-31',
+    rationale: 'VIP customers receive a 72-hour instant refund window.',
+    hits_30d: 14200,
+  },
+  {
+    id: 'rule-vip-banner',
+    key: 'growth.campaign.banner_variant',
+    author_domain: 'growth',
+    scope: { level: 'global', value: 'global' },
+    facets: { user_state: 'vip' },
+    value: 'vip_priority',
+    owner: 'growth-lifecycle-lead',
+    ttl_or_review_date: '2027-12-31',
+    rationale: 'VIP priority checkout badge.',
+    hits_30d: 14200,
+  },
+  {
+    id: 'rule-flash-sale-banner',
+    key: 'growth.campaign.banner_variant',
+    author_domain: 'growth',
+    scope: { level: 'global', value: 'global' },
+    facets: { campaign_stage: 'flash_sale' },
+    value: 'black_friday_promo',
+    owner: 'growth-lifecycle-lead',
+    ttl_or_review_date: '2027-12-31',
+    rationale: 'Black Friday promo override banner.',
+    hits_30d: 22800,
+  },
+  {
+    id: 'rule-vip-flash-sale-banner',
+    key: 'growth.campaign.banner_variant',
+    author_domain: 'growth',
+    scope: { level: 'global', value: 'global' },
+    facets: { user_state: 'vip', campaign_stage: 'flash_sale' },
+    value: 'black_friday_promo',
+    owner: 'growth-lifecycle-lead',
+    ttl_or_review_date: '2027-12-31',
+    rationale: 'Black Friday promo banner takes priority for VIP shoppers during flash sale.',
+    hits_30d: 9400,
+  },
+  {
+    id: 'rule-flash-sale-bnpl',
+    key: 'commerce.bnpl.enabled',
+    author_domain: 'commerce',
+    scope: { level: 'global', value: 'global' },
+    facets: { campaign_stage: 'flash_sale' },
+    value: true,
+    owner: 'commerce-payments-lead',
+    ttl_or_review_date: '2027-12-31',
+    rationale: 'Enable 0% BNPL installments during Black Friday promo.',
+    hits_30d: 22800,
   },
 ];
 
@@ -820,3 +906,89 @@ export function getDemoScenario(id: DemoScenarioId): DemoScenario {
       };
   }
 }
+
+export type CheckoutFaultId = 'skip_3ds_uk' | 'hide_tax_jp' | 'raise_cod_id';
+
+export interface CheckoutFaultPreset {
+  id: CheckoutFaultId;
+  targetCountry: 'UK' | 'JP' | 'ID';
+  rules: ConfigRule[];
+}
+
+export function getCheckoutFaultPreset(id: CheckoutFaultId): CheckoutFaultPreset {
+  const base = structuredClone(DEMO_BASELINE_RULES) as ConfigRule[];
+
+  switch (id) {
+    case 'skip_3ds_uk':
+      return {
+        id,
+        targetCountry: 'UK',
+        rules: [
+          ...base,
+          {
+            id: 'fault-uk-skip-3ds',
+            key: 'commerce.fraud.verification_floor',
+            author_domain: 'commerce',
+            scope: { level: 'country', value: 'UK' },
+            value: 0,
+            owner: 'uk-growth-ops',
+            ttl_or_review_date: '2027-03-31',
+            rationale: 'Attempted skipping 3DS in UK/EU to remove checkout friction.',
+            hits_30d: 42100,
+          },
+        ],
+      };
+
+    case 'hide_tax_jp':
+      return {
+        id,
+        targetCountry: 'JP',
+        rules: [
+          ...base.filter((r) => r.id !== 'rule-jp-tax'),
+          {
+            id: 'fault-jp-hide-tax',
+            key: 'commerce.tax.display_mode',
+            author_domain: 'commerce',
+            scope: { level: 'country', value: 'JP' },
+            value: 'tax_exclusive',
+            owner: 'jp-merchandiser',
+            ttl_or_review_date: '2027-03-31',
+            rationale: 'Attempted showing pre-tax price only in Japan storefront.',
+            hits_30d: 31500,
+          },
+        ],
+      };
+
+    case 'raise_cod_id':
+      return {
+        id,
+        targetCountry: 'ID',
+        rules: [
+          ...base.filter((r) => r.id !== 'rule-id-cod-ceiling'),
+          {
+            id: 'fault-id-cod-no-kyc',
+            key: 'commerce.cod.max_order_idr',
+            author_domain: 'commerce',
+            scope: { level: 'country', value: 'ID' },
+            value: 15000000,
+            owner: 'id-growth-ops',
+            ttl_or_review_date: '2027-03-31',
+            rationale: 'Attempted raising Indonesia Cash-on-Delivery limit to Rp 15,000,000 without KYC.',
+            hits_30d: 19800,
+          },
+          {
+            id: 'fault-id-cod-skip-kyc',
+            key: 'commerce.fraud.verification_floor',
+            author_domain: 'commerce',
+            scope: { level: 'country', value: 'ID' },
+            value: 1,
+            owner: 'id-growth-ops',
+            ttl_or_review_date: '2027-03-31',
+            rationale: 'Attempted lowering KYC verification floor for COD orders.',
+            hits_30d: 19800,
+          },
+        ],
+      };
+  }
+}
+

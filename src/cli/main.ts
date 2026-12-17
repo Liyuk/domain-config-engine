@@ -57,7 +57,7 @@ function loadRulesFromOption(
 }
 
 function printHelp(): void {
-  process.stdout.write(`domain-config-engine (dce) v1.2.0
+  process.stdout.write(`domain-config-engine (dce) v1.3.0
 4-layer business-domain config engine with provenance, shadow-tx linter, 10-state governance & OFREP bridge.
 
 Usage:

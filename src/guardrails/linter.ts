@@ -391,6 +391,46 @@ export function lintConfiguration(
       });
     }
 
+    // Statutory tax-inclusive display guardrail (e.g. JP Total Price Display Law / UK VAT / SG GST)
+    if (
+      rule.key === 'commerce.tax.display_mode' &&
+      rule.scope.level === 'country' &&
+      ['JP', 'UK', 'SG'].includes(rule.scope.value.toUpperCase()) &&
+      rule.value === 'tax_exclusive'
+    ) {
+      const mkt = rule.scope.value.toUpperCase();
+      diagnostics.push({
+        code: 'DCE_STATUTORY_TAX_DISPLAY',
+        severity: 'error',
+        key: rule.key,
+        rule_id: rule.id,
+        domain: rule.author_domain,
+        layer: schema.layer,
+        message: `Statutory tax-inclusive display violation in ${mkt}: market law requires tax-inclusive total pricing (e.g. JP 税込 / UK VAT), cannot switch to "tax_exclusive".`,
+        remediation: `Keep commerce.tax.display_mode set to "vat_inclusive" for ${mkt}.`,
+        triage_target: 'domain_model',
+      });
+    }
+
+    // COD KYC-free risk ceiling guardrail (e.g. Indonesia Cash-on-Delivery limit)
+    if (
+      rule.key === 'commerce.cod.max_order_idr' &&
+      typeof rule.value === 'number' &&
+      rule.value > 3000000
+    ) {
+      diagnostics.push({
+        code: 'DCE_RISK_CEILING_EXCEEDED',
+        severity: 'error',
+        key: rule.key,
+        rule_id: rule.id,
+        domain: rule.author_domain,
+        layer: schema.layer,
+        message: `Risk ceiling violation on "${rule.id}": Cash-on-Delivery limit Rp ${rule.value.toLocaleString('en-US')} exceeds KYC-free ceiling (Rp 3,000,000).`,
+        remediation: `Keep COD limit <= Rp 3,000,000 or enforce verified KYC tier (verification_floor >= 3).`,
+        triage_target: 'domain_model',
+      });
+    }
+
     // Shadow-Transaction Engine check (especially Presentation / Orchestration)
     const hasExpr = containsShadowExpression(rule.value);
     if (

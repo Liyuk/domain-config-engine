@@ -1,28 +1,30 @@
 # domain-config-engine
 
-**4-layer business-domain configuration engine with single-pass market inheritance provenance, static shadow-transaction boundary linting, unpaywalled 10-state release governance, OpenFeature/OFREP export, and a bilingual ZH/EN MECE 4-tab Explorer.**
+**Stop scattering `if (country === 'JP' && app === 'ios')` across code — preview exact checkout rules per market and block bad config PRs before deploy.**
+
+A zero-dependency **Node 24 + strict TypeScript** configuration engine and bilingual **ZH/EN Live Checkout Sandbox** (`US / UK / JP / SG / ID` × `Web / iOS App`) with single-pass inheritance traces, CI PR guardrails, 30-cell blast-radius diffs, 10-state canary rollbacks, and OpenFeature/OFREP export.
 
 [![CI](https://github.com/Liyuk/domain-config-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Liyuk/domain-config-engine/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0f766e.svg)](LICENSE)
 [![Node 24](https://img.shields.io/badge/Node-24.18.0-339933.svg)](.node-version)
 
-[Live Interactive 4-Tab Explorer (EN)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=en) · [在线交互浏览器 (中文)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=zh) · [中文文档 (README.zh-CN.md)](README.zh-CN.md) · [Competitive Landscape](docs/COMPETITIVE_LANDSCAPE.md) · [Project Story (ZH)](docs/PROJECT_STORY.md)
+[Live Checkout Sandbox (EN)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=en) · [在线多国结账演练台 (中文)](https://liyuk.github.io/domain-config-engine/?tab=overview&lang=zh) · [中文文档 (README.zh-CN.md)](README.zh-CN.md) · [Competitive Landscape](docs/COMPETITIVE_LANDSCAPE.md) · [Project Story (ZH)](docs/PROJECT_STORY.md)
 
 ---
 
 ## Why This Exists
 
-Multi-country, multi-domain platforms rarely fail because they lack a key-value store. They fail because the same `country`, `channel`, `industry`, and `user_state` conditions get reinterpreted independently across pages, search, commerce, and growth until rules fork silently and nobody can predict the blast radius of a single JSON edit.
+Multi-country checkout systems rarely fail because they lack a key-value store. They fail because the same `country`, `channel`, `tier`, and `promo` conditions get reinterpreted independently across storefront UI, payments, tax, fraud, and promos until rules silently fork and nobody knows what a JSON edit will break.
 
-`domain-config-engine` implements an opinionated architecture in **Node 24 + strict TypeScript** with **zero runtime dependencies** and a **bilingual ZH/EN standalone Explorer**:
+`domain-config-engine` (`v1.3.0`) solves this with **zero runtime dependencies**:
 
-1. **Flat JSON buckets blur four distinct responsibilities.** Feature-flag tools treat a UI badge toggle, a payment rail restriction, a fraud verification floor, and a checkout orchestration sequence as the same undifferentiated primitive.
-2. **Child markets need subtraction and safety floors.** Shopify Markets pioneered market context separation, yet documented that child markets cannot cleanly subtract parent catalog allowlists and deprecated raw `market.id`/`handle` lookups — while flat flag tools offer neither per-field merge semantics nor line-by-line provenance.
-3. **Bad config causes "HTTP 200-OK Silent Business Failures."** Dropping a required `price` field from a web product card leaves API responses at HTTP 200 OK while revenue silently vanishes — and enterprise approval/canary guardrails are routinely paywalled behind `$75/seat/mo` or `$250+/mo` tiers.
+1. **5-Second Market & Checkout Preview:** Switch between `US / UK / JP / SG / ID`, `Web / iOS App`, `Standard / VIP`, and `Black Friday / Promo Override` to see the exact customer-facing checkout card (currency, tax-inclusive vs. tax-exclusive totals, payment rails like `Konbini` / `PayNow` / `COD`, 3DS floor, and legal receipt footer) plus the 1-line `resolveConfig(...)` call.
+2. **Block Bad Config PRs Before Deploy:** Built-in CI guardrails catch 3DS/PSD2 bypasses (`DCE_LOCKED_FLOOR_VIOLATION`), Japanese tax-inclusive display violations (`DCE_STATUTORY_TAX_DISPLAY`), KYC-free COD ceiling spikes (`DCE_RISK_CEILING_EXCEEDED`), inline pricing formulas (`DCE_SHADOW_TRANSACTION`), and missing product-card prices (`DCE_SILENT_200_CONTRACT_DROP`).
+3. **Child Markets Can Subtract Rails Without Breaking Floors:** `restricted_intersect` lets `UK` drop `SEPA` from EU rails while blocking rogue additions (`crypto_voucher`), and `locked_floor` guarantees promo flags never weaken 3DS/KYC minimums.
 
-![domain-config-engine v1.2.0 MECE Tab 1 Data Model & Real Cases Explorer (EN)](docs/screenshots/hero.webp)
+![domain-config-engine v1.3.0 Live Checkout Sandbox (EN)](docs/screenshots/hero.webp)
 
-![domain-config-engine v1.2.0 MECE Tab 1 Data Model & Real Cases Explorer (ZH)](docs/screenshots/hero-zh.webp)
+![domain-config-engine v1.3.0 Live Checkout Sandbox with inline CI PR Gate Alert (ZH)](docs/screenshots/hero-zh.webp)
 
 ---
 
@@ -36,11 +38,11 @@ Every configuration lookup evaluates a deterministic 3-axis contract:
 |---|---|---|
 | **1. Shopify Markets & Hydrogen** | Child markets cannot subtract inherited additive catalogs; raw `market.id`/`handle` broke nested sub-markets (deprecated API `2025-04`, removal `2027-01`). | `restricted_intersect` lets `country:UK` subtract `sepa` from EU rails while blocking rogue additions (`crypto_voucher`); `projectToDomainConsumer()` strips all internal rule/node IDs. |
 | **2. Knight Capital / Slack / LaunchDarkly / Flagsmith** | Reused 2003 flag bit lost `$440M–$460M` in 45 min (Knight Capital); rollback left stale HAProxy state for 6h (Slack); unowned flags cause HTTP 200-OK silent failures. | Requires `owning_domain` ACLs + `ttl_or_review_date`, enforces `Explanation Cost <= 20`, and blocks missing `price`/`currency` fields before Canary (`DCE_SILENT_200_CONTRACT_DROP`). |
-| **3. Multi-Market Payments, Tax & Compliance (`US / UK / JP / ID / DE / SG`)** | `JPY` 0-decimal vs `IDR` cross-PSP minor-unit traps (Adyen 0-dec vs Stripe 2-dec); async settlement (`ACH` 4d, `Konbini` 3d, `SEPA` T+6); tax-exclusive vs VAT/GST-inclusive; `Tokushoho` & `GDPR`. | Separates gateway rails (`Capability`/`Policy`), non-waivable statutory `locked_floor`s (`JP 3DS >= 3`), `additive_union` legal disclosures, localized presentation formats, and async orchestration gates. |
+| **3. Multi-Market Payments, Tax & Compliance (`US / UK / JP / ID / DE / SG`)** | `JPY` 0-decimal vs `IDR` cross-PSP minor-unit traps (Adyen 0-dec vs Stripe 2-dec); async settlement (`ACH` 4d, `Konbini` 3d, `SEPA` T+6); tax-exclusive vs VAT/GST-inclusive; `Tokushoho` & `GDPR`. | Separates gateway rails (`Capability`/`Policy`), non-waivable statutory `locked_floor`s (`JP 3DS >= 3`), statutory tax/COD ceiling checks, `additive_union` legal disclosures, and async orchestration gates. |
 
 ---
 
-## Core Architecture & MECE 4-Tab Explorer
+## Core Architecture & 4-Tab Workbench
 
 ### 1. Typed 4-Layer Isolated Registry & Domain ACLs (`src/layers/registry.ts`)
 Every schema key declares `owning_domain` (`commerce | search | growth | operations | content`), `layer` (`capability | business_policy | presentation | orchestration`), `merge_strategy`, `ttl_or_review_date`, `owner`, and `blast_radius` (`money | entitlement | safety | privacy | high_traffic | cosmetic`).
@@ -52,14 +54,15 @@ Every schema key declares `owning_domain` (`commerce | search | growth | operati
 ### 2. Single-Pass Multi-Dimensional Inheritance + Cell-Level Provenance (`src/resolver/`)
 Normalizes `(country, industry, channel, user_state, campaign_stage)` **once** into an immutable SHA-256 `RuntimeContext` and evaluates `default -> global -> region (na/apac/eu) -> country (US/UK/JP/ID/SG) -> channel (app/web)` in a single deterministic pass across `override`, `additive_union`, `restricted_intersect`, and `locked_floor`.
 
-![Tab 2 Resolution & Provenance Waterfall showing UK restricted_intersect payment narrowing](docs/screenshots/explorer-provenance.webp)
+![Tab 2 Config Matrix & PR Diff showing UK restricted_intersect payment narrowing](docs/screenshots/explorer.webp)
 
-### 3. Static "Shadow-Transaction" Boundary Linter & Blast-Radius Matrix Diff (`src/guardrails/`, `src/diff/`)
-- **Explanation Cost Scorer (Threshold = 20):** Flags rules disguising transaction code inside config and routes them via the Difference Triage matrix (`Plugin` vs `Domain Model` vs `Protocol`).
-- **HTTP 200-OK Silent Failure Guard & 30-Cell Matrix Diff:** Simulates `(Market × Industry × Channel)` and rejects presentation overrides that drop mandatory contract fields (`price`, `currency`) without a protocol fallback.
+### 3. Static Boundary Linter & Blast-Radius Matrix Diff (`src/guardrails/`, `src/diff/`)
+- **Statutory & Risk Guardrails:** Catches `DCE_LOCKED_FLOOR_VIOLATION` (skipping 3DS in UK/EU), `DCE_STATUTORY_TAX_DISPLAY` (hiding tax-inclusive pricing in Japan), and `DCE_RISK_CEILING_EXCEEDED` (raising Indonesia COD ceiling without KYC).
+- **Rule Complexity Budget (Threshold = 20):** Flags rules disguising transaction code inside config and routes them via the Difference Triage matrix (`Plugin` vs `Domain Model` vs `Protocol`).
+- **HTTP 200-OK Silent Failure Guard & 30-Cell Matrix Diff:** Simulates `(Market × Product Type × Channel)` and rejects presentation overrides that drop mandatory contract fields (`price`, `currency`) without a protocol fallback.
 - **Shared-Core Promotion Detector (`dce promote`):** Flags identical regional overrides duplicated across `>= 3` markets (`US`, `UK`, `SG` 24h refund window) and consolidates them into `global` core.
 
-![Tab 3 Guardrails & Blast-Radius Matrix Diff catching a Silent 200-OK price field drop across all 15 web cells](docs/screenshots/guardrails-diff.webp)
+![Tab 3 CI Guardrails & Schema Rules catching a Silent 200-OK price field drop across all 15 web cells](docs/screenshots/guardrails.webp)
 
 ### 4. Unpaywalled 10-State Release Governance & OpenFeature/OFREP Bridge (`src/release/`, `src/adapters/ofrep.ts`)
 - Full 10-state machine included natively without enterprise paywalls:
@@ -69,12 +72,12 @@ Normalizes `(country, industry, channel, user_state, campaign_stage)` **once** i
 - **Canary Silent-200 Guardrails & Instant Rollback:** Restores the previous immutable `snapshot_hash` in O(1) on breach.
 - **OpenFeature / OFREP v1 Export:** Emits standard OFREP single and bulk evaluation bundles without brittle node IDs.
 
-### 5. MECE 4-Tab Bilingual Explorer (`docs/index.html`)
-Served directly from `/docs` via GitHub Pages (with `.nojekyll`) in a GitOps Policy & Contract Spec theme (`#F6F8FA` diff canvas, `#312E81` indigo masthead, `#4F46E5` policy-diff accents), toggleable between **EN** and **中文** (`?lang=en|zh`), with a 1-click **CI PR Gate Snippet** modal:
-1. **`?tab=overview`** — **Data Model & Real Cases**: Visual 4-part SVG data model diagram, interactive 30-second worked trace (*why UK checkout hides SEPA and COD without if-else*), and 3 verified real-world case cards with 1-click **Load Case in Resolver** buttons.
-2. **`?tab=explorer`** — **Resolution & Provenance**: Single-context 4-layer snapshot, step-by-step **Provenance Waterfall**, **Product Contract DTO**, and **OFREP v1** JSON inspector.
-3. **`?tab=guardrails`** — **Guardrails & Blast-Radius**: Unified rule editor + fault presets driving both the **30-cell Blast-Radius Matrix Diff** (with structured `-` / `+` diff cards) and the **Static Boundary Linter** (`Explanation Cost`, `Domain ACL`, `Shared-Core Promotion`).
-4. **`?tab=release`** — **10-State Rollout & OFREP**: Interactive **10-State Governance** pipeline, two-person sign-offs, Canary silent-failure rollback, audit trail, and live **OFREP** export.
+### 5. Bilingual 4-Tab Workbench (`docs/index.html`)
+Served directly from `/docs` via GitHub Pages (with `.nojekyll`), toggleable between **EN** and **中文** (`?lang=en|zh`), with a 1-click **CI PR Gate Snippet** modal:
+1. **`?tab=overview`** — **Live Checkout Sandbox**: Pick `US / UK / JP / SG / ID`, `Web / iOS App`, `Standard / VIP`, and `Black Friday / Promo Override`; watch the **Live Mini Checkout Card** update in real time; click 3 **"Try Breaking Production"** buttons to trigger live inline CI PR Gate alerts and revert with 1 click; inspect the 4-layer **"Why did this win?"** waterfall + 1-line `resolveConfig(...)` call.
+2. **`?tab=explorer`** — **Config Matrix & PR Diff**: All 17 typed keys resolved across the 4 layers with step-by-step **Override Trace**, **Checkout App DTO**, and **OFREP v1** JSON inspector.
+3. **`?tab=guardrails`** — **CI Guardrails & Schema Rules**: Live JSON rule editor + fault presets driving both the **30-Cell Blast-Radius Diff** and **CI Guardrail Diagnostics (`dce lint`)**.
+4. **`?tab=release`** — **Canary & Rollback Audit**: Interactive **10-State Governance** pipeline, two-person sign-offs, Canary silent-failure rollback, audit trail, and live **OFREP** export.
 
 ---
 
@@ -90,7 +93,7 @@ npx dce lint --file examples/github-action/sample-rules.json --strict
 npx dce diff --patch examples/github-action/sample-rules.json --json
 
 # Zero-install CI invocation
-npx --yes --package=domain-config-engine@^1.2.0 dce lint --file config/domain-rules.json --strict
+npx --yes --package=domain-config-engine@^1.3.0 dce lint --file config/domain-rules.json --strict
 ```
 
 ---
@@ -104,7 +107,7 @@ git clone https://github.com/Liyuk/domain-config-engine.git
 cd domain-config-engine
 npm ci
 
-# Typecheck, compile TypeScript, and run all 27 unit/CLI/MCP tests
+# Typecheck, compile TypeScript, and run all 28 unit/CLI/MCP tests
 npm run typecheck
 npm test
 

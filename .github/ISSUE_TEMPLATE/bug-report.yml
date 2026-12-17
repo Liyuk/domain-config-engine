@@ -27,8 +27,8 @@ body:
     id: version
     attributes:
       label: Package / Node Version
-      description: e.g. domain-config-engine@1.2.0 on Node 24.18.0
-      placeholder: "1.2.0 / Node 24.18.0"
+      description: e.g. domain-config-engine@1.3.0 on Node 24.18.0
+      placeholder: "1.3.0 / Node 24.18.0"
     validations:
       required: true
   - type: textarea

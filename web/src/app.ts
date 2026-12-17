@@ -12,8 +12,8 @@ import {
   createDemoRegistry,
   evaluateOfrepBulk,
   evaluateOfrepKey,
+  getCheckoutFaultPreset,
   getDemoScenario,
-  getIndustryCaseById,
   lintConfiguration,
   localizeAction,
   localizeAuditNote,
@@ -35,12 +35,12 @@ import {
   resolveAllForContext,
   type CampaignStage,
   type ChannelCode,
+  type CheckoutFaultId,
   type ConfigRule,
   type ConfigValue,
   type CountryCode,
   type DemoScenarioId,
   type DomainName,
-  type IndustryCaseId,
   type IndustryCode,
   type MatrixCellDiff,
   type ReleaseRecord,
@@ -59,10 +59,14 @@ interface AppState {
   theme: 'light' | 'dark';
   prGateOpen: boolean;
   copiedBlock: 'workflow' | 'cli' | null;
-  // Tab 1: Overview
-  workedStep: number | 'all';
-  workedChannel: ChannelCode;
-  // Tab 2: Explorer (Resolution & Provenance)
+  // Tab 1: Live Checkout Sandbox
+  sandboxCountry: Exclude<CountryCode, 'GLOBAL'>;
+  sandboxChannel: ChannelCode;
+  sandboxUserState: UserStateCode;
+  sandboxCampaignStage: CampaignStage;
+  sandboxPayMethod: string;
+  sandboxFault: CheckoutFaultId | null;
+  // Tab 2: Explorer (Config Matrix & PR Diff)
   scenario: DemoScenarioId;
   country: Exclude<CountryCode, 'GLOBAL'>;
   channel: ChannelCode;
@@ -168,8 +172,12 @@ const state: AppState = {
   theme: 'light',
   prGateOpen: false,
   copiedBlock: null,
-  workedStep: 'all',
-  workedChannel: 'web',
+  sandboxCountry: 'JP',
+  sandboxChannel: 'app',
+  sandboxUserState: 'anonymous',
+  sandboxCampaignStage: 'baseline',
+  sandboxPayMethod: 'card',
+  sandboxFault: null,
   scenario: 'baseline',
   country: 'UK',
   channel: 'web',
@@ -241,7 +249,7 @@ function renderTopbar(): string {
           <div class="brand-title-row">
             <span class="brand-logo">DCE</span>
             <div>
-              <h1>domain-config-engine <span class="version-pill">v1.2.0</span></h1>
+              <h1>domain-config-engine <span class="version-pill">v1.3.0</span></h1>
               <p class="subtitle">${esc(t.subtitle)}</p>
             </div>
           </div>
@@ -1028,8 +1036,12 @@ function render(): void {
       body = renderOverviewTab({
         registry,
         lang: state.lang,
-        workedStep: state.workedStep,
-        workedChannel: state.workedChannel,
+        country: state.sandboxCountry,
+        channel: state.sandboxChannel,
+        userState: state.sandboxUserState,
+        campaignStage: state.sandboxCampaignStage,
+        selectedPayMethod: state.sandboxPayMethod,
+        activeFault: state.sandboxFault,
       });
       break;
     case 'explorer':
@@ -1055,55 +1067,53 @@ function bindEvents(): void {
     });
   });
 
-  // Tab 1 Overview events
-  document.querySelectorAll<HTMLElement>('[data-worked-step]').forEach((el) => {
+  // Tab 1 Live Checkout Sandbox events
+  document.querySelectorAll<HTMLElement>('[data-sandbox-country]').forEach((el) => {
     el.addEventListener('click', () => {
-      const raw = el.dataset.workedStep!;
-      state.workedStep = raw === 'all' ? 'all' : Number(raw);
+      state.sandboxCountry = el.dataset.sandboxCountry as Exclude<CountryCode, 'GLOBAL'>;
       render();
     });
   });
 
-  document.querySelectorAll<HTMLElement>('[data-worked-channel]').forEach((el) => {
+  document.querySelectorAll<HTMLElement>('[data-sandbox-channel]').forEach((el) => {
     el.addEventListener('click', () => {
-      state.workedChannel = el.dataset.workedChannel as ChannelCode;
+      state.sandboxChannel = el.dataset.sandboxChannel as ChannelCode;
       render();
     });
   });
 
-  document.querySelectorAll<HTMLElement>('[data-load-case]').forEach((el) => {
+  document.querySelectorAll<HTMLElement>('[data-sandbox-tier]').forEach((el) => {
     el.addEventListener('click', () => {
-      const preset = getIndustryCaseById(el.dataset.loadCase as IndustryCaseId);
-      const t = preset.resolver_target;
-      state.scenario = t.scenario;
-      state.country = t.country;
-      state.channel = t.channel;
-      state.industry = t.industry;
-      state.user_state = t.user_state;
-      state.campaign_stage = t.campaign_stage;
-      state.domainFilter = 'all';
-      state.selectedKey = t.selectedKey;
-      state.contractTab = t.contractTab;
-      setTab('explorer');
+      state.sandboxUserState = el.dataset.sandboxTier as UserStateCode;
+      render();
     });
   });
 
-  document.querySelectorAll<HTMLElement>('[data-load-market]').forEach((el) => {
+  document.querySelectorAll<HTMLInputElement>('[data-sandbox-promo]').forEach((el) => {
+    el.addEventListener('change', () => {
+      state.sandboxCampaignStage = el.checked ? 'flash_sale' : 'baseline';
+      render();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-select-pay-method]').forEach((el) => {
     el.addEventListener('click', () => {
-      const country = el.dataset.loadMarket as Exclude<CountryCode, 'GLOBAL'>;
-      state.scenario = 'baseline';
-      state.country = country;
-      state.channel = 'web';
-      state.industry = 'retail';
-      state.user_state = 'anonymous';
-      state.campaign_stage = 'baseline';
-      state.domainFilter = 'all';
-      state.selectedKey =
-        country === 'JP'
-          ? 'commerce.fraud.verification_floor'
-          : 'commerce.payment.allowed_methods';
-      state.contractTab = 'provenance';
-      setTab('explorer');
+      state.sandboxPayMethod = el.dataset.selectPayMethod!;
+      render();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-fault-inject]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const fid = el.dataset.faultInject as CheckoutFaultId;
+      if (state.sandboxFault === fid) {
+        state.sandboxFault = null;
+      } else {
+        const preset = getCheckoutFaultPreset(fid);
+        state.sandboxFault = fid;
+        state.sandboxCountry = preset.targetCountry;
+      }
+      render();
     });
   });
 
@@ -1412,22 +1422,42 @@ function bindEvents(): void {
       } else if (action === 'close-pr-gate') {
         state.prGateOpen = false;
         render();
-      } else if (action === 'jump-uk-worked') {
+      } else if (action === 'revert-safe-config') {
+        state.sandboxFault = null;
+        render();
+      } else if (action === 'inspect-fault-guardrails') {
+        if (state.sandboxFault) {
+          const preset = getCheckoutFaultPreset(state.sandboxFault);
+          state.guardrailPreset = 'custom';
+          state.guardrailRules = preset.rules;
+          state.selectedMatrixCellIdx = null;
+          state.editorError = null;
+          state.guardrailNotice = null;
+        }
+        setTab('guardrails');
+      } else if (action === 'open-sandbox-in-explorer') {
         state.scenario = 'baseline';
-        state.country = 'UK';
-        state.channel = state.workedChannel;
+        state.country = state.sandboxCountry;
+        state.channel = state.sandboxChannel;
         state.industry = 'retail';
-        state.user_state = 'anonymous';
-        state.campaign_stage = 'baseline';
+        state.user_state = state.sandboxUserState;
+        state.campaign_stage = state.sandboxCampaignStage;
         state.domainFilter = 'all';
-        state.selectedKey = 'commerce.payment.allowed_methods';
+        state.selectedKey =
+          state.sandboxCountry === 'JP'
+            ? 'commerce.fraud.verification_floor'
+            : 'commerce.payment.allowed_methods';
         state.contractTab = 'provenance';
         setTab('explorer');
       } else if (action === 'reset-all') {
         state.prGateOpen = false;
         state.copiedBlock = null;
-        state.workedStep = 'all';
-        state.workedChannel = 'web';
+        state.sandboxCountry = 'JP';
+        state.sandboxChannel = 'app';
+        state.sandboxUserState = 'anonymous';
+        state.sandboxCampaignStage = 'baseline';
+        state.sandboxPayMethod = 'card';
+        state.sandboxFault = null;
         state.scenario = 'baseline';
         state.country = 'UK';
         state.channel = 'web';

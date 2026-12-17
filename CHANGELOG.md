@@ -2,6 +2,22 @@
 
 All notable changes to `domain-config-engine` are documented in this file.
 
+## [1.3.0] - 2026-12-17
+
+### Added
+- **5-Second Multi-Country Checkout Workbench (`web/src/overview.ts`, `web/src/styles.css`):**
+  - Replaced abstract architecture essays on Tab 1 (`?tab=overview`, **Live Checkout Sandbox / 多国结账演练台**) with a LaunchDarkly + Stripe + Shopify Markets style interactive checkout workbench anchored by a 1-line problem hook (*"Stop scattering `if (country === 'JP' && app === 'ios')` across code — preview exact checkout rules per market and block bad config PRs before deploy."*).
+  - **Left Column Controls & Fault Injection:** Country pills (`US / UK / JP / SG / ID`), Channel pills (`Web / iOS App`), Customer Tier (`Standard / VIP`), `Black Friday / Promo Override` switch, and 3 one-click **"Try Breaking Production" (`故意改坏试一试`)** buttons (`Skip 3DS in UK/EU`, `Hide Tax Total in Japan`, `Raise ID Cash-on-Delivery Limit Without KYC`) that trigger an inline **CI PR Gate Alert** with exact violated invariant, affected matrix traffic %, and 1-click **Revert Safe Config**.
+  - **Right Column Live Mini Checkout Card:** Realistic localized checkout preview rendered live from the engine (`USD / GBP / JPY / SGD / IDR`, `tax_exclusive` vs `tax_inclusive 税込` formatting, clickable payment rails including `Konbini` / `PayNow` / `COD`, 3DS/KYC floor & Face ID biometric badges, and localized legal receipt footer).
+  - **Bottom 4-Layer Waterfall Trace:** Visual `Global Default → Country/Region → Channel Surface → Temp Override` breakdown showing only changed keys in plain labels + a 1-line `resolveConfig(...)` SDK snippet.
+- **Statutory Tax & COD Risk Ceiling Guardrails (`src/guardrails/linter.ts`, `src/demo/dataset.ts`):**
+  - Added `commerce.cod.max_order_idr` schema key, `paynow` support for Singapore, VIP/Black Friday facet rules, and static linter guardrails `DCE_STATUTORY_TAX_DISPLAY` and `DCE_RISK_CEILING_EXCEEDED` (verified in `tests/linter-and-diff.test.ts`).
+
+### Changed
+- **Concrete E-Commerce & Billing Copy Across All 4 Tabs (`src/demo/i18n.ts`, `web/src/app.ts`):**
+  - Refactored bilingual EN/ZH copy across `Live Checkout Sandbox`, `Config Matrix & PR Diff`, `CI Guardrails & Schema Rules`, and `Canary & Rollback Audit` to plain e-commerce/billing examples while preserving all core resolver, linter, blast-radius diff, release state-machine, OFREP, CLI, and MCP contracts.
+  - Bumped version references to `1.3.0` across `package.json`, `src/cli/main.ts`, `web/src/pr-gate.ts`, `examples/github-action/`, `.github/ISSUE_TEMPLATE/bug-report.yml`, and refreshed `docs/screenshots/{hero,hero-zh,explorer,guardrails}.{png,webp}`.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

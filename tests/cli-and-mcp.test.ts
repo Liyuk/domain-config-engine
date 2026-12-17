@@ -110,7 +110,7 @@ describe('CLI Subcommands, MCP Read/Proposal Boundary & Demo Bundle', () => {
 
     const html = readFileSync(htmlPath, 'utf8');
     assert.ok(html.includes('domain-config-engine'));
-    assert.ok(html.includes('v1.2.0'));
+    assert.ok(html.includes('v1.3.0'));
     assert.equal(html.includes('Seed = 20261214'), false);
     assert.equal(html.includes('种子 = 20261214'), false);
     assert.equal(/https?:\/\/(cdn\.|unpkg\.|fonts\.googleapis)/i.test(html), false);

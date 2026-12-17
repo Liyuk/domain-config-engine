@@ -4,6 +4,7 @@ import {
   computeBlastRadiusDiff,
   createDemoRegistry,
   detectSharedCorePromotions,
+  getCheckoutFaultPreset,
   getDemoScenario,
   lintConfiguration,
   promoteSharedCore,
@@ -81,5 +82,24 @@ describe('Static Boundary Linter, Blast-Radius Diff & Shared-Core Promotion', ()
     const codes = new Set(report.diagnostics.map((d) => d.code));
     assert.ok(codes.has('DCE_CROSS_DOMAIN_WRITE'));
     assert.ok(codes.has('DCE_LOCKED_FLOOR_VIOLATION'));
+  });
+
+  it('blocks all 3 Checkout Sandbox fault-injection presets via CI guardrails', () => {
+    const skip3ds = getCheckoutFaultPreset('skip_3ds_uk');
+    const skip3dsLint = lintConfiguration(registry, skip3ds.rules);
+    assert.equal(skip3dsLint.passed, false);
+    assert.ok(skip3dsLint.diagnostics.some((d) => d.code === 'DCE_LOCKED_FLOOR_VIOLATION'));
+
+    const hideTax = getCheckoutFaultPreset('hide_tax_jp');
+    const hideTaxLint = lintConfiguration(registry, hideTax.rules);
+    assert.equal(hideTaxLint.passed, false);
+    assert.ok(hideTaxLint.diagnostics.some((d) => d.code === 'DCE_STATUTORY_TAX_DISPLAY'));
+
+    const raiseCod = getCheckoutFaultPreset('raise_cod_id');
+    const raiseCodLint = lintConfiguration(registry, raiseCod.rules);
+    assert.equal(raiseCodLint.passed, false);
+    const raiseCodes = new Set(raiseCodLint.diagnostics.map((d) => d.code));
+    assert.ok(raiseCodes.has('DCE_RISK_CEILING_EXCEEDED'));
+    assert.ok(raiseCodes.has('DCE_LOCKED_FLOOR_VIOLATION'));
   });
 });
