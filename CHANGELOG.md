@@ -2,6 +2,21 @@
 
 All notable changes to `domain-config-engine` are documented in this file.
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- **Copyable GitOps PR Gate (`examples/github-action/dce-lint.yml`, `examples/github-action/sample-rules.json`, `web/src/pr-gate.ts`):**
+  - Added a ready-to-drop GitHub Actions workflow (`dce-lint.yml`) that runs strict `dce lint --strict`, 30-cell `dce diff` Silent 200-OK contract checks, and `dce promote` candidate reporting on pull requests, publishing a Markdown scorecard to `$GITHUB_STEP_SUMMARY`.
+  - Added a 1-click **"CI PR Gate Snippet / 复制 PR 门禁配置"** button and accessible bilingual modal in the Explorer masthead and Tab 3 Linter header to copy both `examples/github-action/dce-lint.yml` and `npx dce lint` CLI commands.
+- **Open-Source Governance & Clean Packaging (`CONTRIBUTING.md`, `SECURITY.md`, `.github/ISSUE_TEMPLATE/`):**
+  - Added tailored `CONTRIBUTING.md`, `SECURITY.md`, and structured GitHub issue templates (`bug-report.yml`, `new-industry-case.yml`, `config.yml`).
+  - Updated `package.json` to `1.2.0`, included `examples/` in `"files"`, corrected `"main"`/`"types"`/`"exports"` to `./dist/src/index.{js,d.ts}`, and split `tsconfig.test.json` (`dist-tests/`) from `tsconfig.build.json` so `dist/` ships zero test files.
+
+### Changed
+- **GitOps Policy & Contract Spec Visual Redesign (`web/src/styles.css`, `web/src/app.ts`):**
+  - Redesigned the Explorer with a clean GitHub-diff neutral canvas (`#F6F8FA`), deep indigo (`#312E81`) masthead and tab accents, crisp violet (`#4F46E5`) policy-diff highlights, structured `-` / `+` diff chips, and single-row masthead controls.
+  - Removed `(Seed = 20261214)` / `(种子 = 20261214)` and redundant `Zero external CDN` clutter from header/subtitle chrome while preserving full EN/ZH bilingual parity (`?lang=zh|en` and `中文 / EN`).
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

@@ -257,6 +257,20 @@ export interface UiDictionary {
     };
     jpLowTitle: string;
   };
+  prGate: {
+    openBtn: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    closeBtn: string;
+    workflowTitle: string;
+    workflowPath: string;
+    workflowDesc: string;
+    copyWorkflowBtn: string;
+    cliTitle: string;
+    cliDesc: string;
+    copyCliBtn: string;
+    copiedBtn: string;
+  };
 }
 
 export const UI_DICT: Record<UiLang, UiDictionary> = {
@@ -624,6 +638,23 @@ export const UI_DICT: Record<UiLang, UiDictionary> = {
       },
       jpLowTitle: 'JP Product Card Date Format Copy Tweak (Low Risk)',
     },
+    prGate: {
+      openBtn: 'CI PR Gate Snippet',
+      modalTitle: 'GitOps PR Gate · CI Workflow & CLI',
+      modalSubtitle:
+        'Drop this workflow into any repository to block shadow-tx logic, cross-domain ACL breaches, and Silent 200-OK contract drops before merge.',
+      closeBtn: 'Close',
+      workflowTitle: '1. GitHub Actions Workflow',
+      workflowPath: '.github/workflows/dce-lint.yml',
+      workflowDesc:
+        'Ready-to-drop template from examples/github-action/dce-lint.yml. Runs dce lint --strict, 30-cell blast-radius diff, and shared-core promotion checks on pull requests.',
+      copyWorkflowBtn: 'Copy Workflow YAML',
+      cliTitle: '2. Local / CI CLI Gate Commands',
+      cliDesc:
+        'Run directly via npx dce (when installed) or zero-install npx --package=domain-config-engine@^1.2.0 dce.',
+      copyCliBtn: 'Copy CLI Commands',
+      copiedBtn: 'Copied ✓',
+    },
   },
   zh: {
     pageTitle: 'domain-config-engine — 四页签数据模型、真实案例与溯源浏览器',
@@ -979,6 +1010,23 @@ export const UI_DICT: Record<UiLang, UiDictionary> = {
         revisedDraft: '已用干净规则重新打开为 Draft 草稿。',
       },
       jpLowTitle: '日本商品卡片日期格式微调（低风险）',
+    },
+    prGate: {
+      openBtn: '复制 PR 门禁配置',
+      modalTitle: 'GitOps PR 门禁 · CI 工作流与 CLI 命令',
+      modalSubtitle:
+        '将下方工作流放入任意仓库，即可在合并前自动拦截影子交易逻辑、跨域 ACL 越权与 200-OK 静默丢价故障。',
+      closeBtn: '关闭',
+      workflowTitle: '1. GitHub Actions PR 门禁工作流',
+      workflowPath: '.github/workflows/dce-lint.yml',
+      workflowDesc:
+        '对应仓库 examples/github-action/dce-lint.yml，开箱即用。PR 变更配置时自动执行 dce lint --strict、30 单元爆炸半径对比与共享核心晋升检测。',
+      copyWorkflowBtn: '一键复制 Workflow YAML',
+      cliTitle: '2. 本地与 CI CLI 门禁命令',
+      cliDesc:
+        '在已安装依赖的仓库直接运行 npx dce，或无需预先安装直接运行 npx --package=domain-config-engine@^1.2.0 dce。',
+      copyCliBtn: '一键复制 CLI 命令',
+      copiedBtn: '已复制 ✓',
     },
   },
 };

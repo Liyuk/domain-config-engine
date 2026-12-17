@@ -14,13 +14,13 @@
 
 多国家、多行业、多业务域系统很少因为“没有配置数据库”而失控，真正出问题的原因是：**同一个 `country`、`channel`、`industry` 或 `user_state` 条件，会在页面、搜索、交易和增长系统里各自被重新解释一遍**，久而久之规则悄悄分叉，任何一次 JSON 改动的爆炸半径都无法评估。
 
-`domain-config-engine` 基于 **Node 24 + 严格 TypeScript** 实现，保持 **零运行时依赖** 与 **零外部 CDN 的中英双语单文件交互浏览器**：
+`domain-config-engine` 基于 **Node 24 + 严格 TypeScript** 实现，保持 **零运行时依赖** 与 **中英双语单文件独立交互浏览器**：
 
 1. **扁平开关表把四类不同责任混为一谈。** 通用特性开关平台把 UI 角标显隐、国家支付方式限制、反欺诈校验底线和跨领域编排顺序全部塞进同一种 KV/JSON 对象里。
 2. **子市场既需要“从父级缩减”，也需要“锁死安全底线”。** Shopify Markets 证明了市场上下文与领域事实分离的价值，但它公开文档明确指出子市场无法从父级加法目录中反向删减，并弃用了脆弱的 `market.id`/`handle`；而通用特性开关工具既没有字段级合并策略，也没有逐行溯源。
 3. **糟糕的配置往往带来“HTTP 200 OK 静默业务故障”。** 展示配置里少配了一个 `price` 字段，接口依然返回 200 OK，但页面价格悄悄消失；而主流开源开关工具又普遍把多人审批、RBAC 和保护性发布门控锁在 `$75/席位/月` 或 `$250+/月` 付费版里。
 
-![domain-config-engine v1.1.0 中文首页：30 秒四段式数据模型与真实行业案例](docs/screenshots/hero-zh.webp)
+![domain-config-engine v1.2.0 中文首页：30 秒四段式数据模型与真实行业案例](docs/screenshots/hero-zh.webp)
 
 ---
 
@@ -65,11 +65,28 @@
 - **灰度静默故障保护与 O(1) 确定性回滚：** 越界即毫秒级切回上一个不可变 `snapshot_hash`，并支持导出标准 OFREP v1 JSON。
 
 ### 5. MECE 四页签中英双语浏览器（`docs/index.html`）
-通过 `?lang=zh|en` 或右上角 `中文 / EN` 一键切换，四个页签职责严格互斥、合集完备：
+采用 GitOps 策略与契约规范视觉风格（`#F6F8FA` 差异对比画布、`#312E81` 深靛蓝顶栏与页签强调、`#4F46E5` 策略差异高亮），通过 `?lang=zh|en` 或右上角 `中文 / EN` 一键切换，并内置 **复制 PR 门禁配置** 弹窗：
 1. **`?tab=overview` · 数据模型与真实案例**：四段式 SVG 架构图、30 秒英国结账交互推演、3 个带一手来源与“一键载入解析器”按钮的真实行业案例。
 2. **`?tab=explorer` · 单次解析与溯源瀑布**：单上下文四层快照、逐层合并溯源瀑布流、`Product Contract DTO` 与 `OFREP v1` 检查器。
-3. **`?tab=guardrails` · 边界护栏与爆炸半径**：合并规则在线编辑器、30 单元 `(市场 × 行业 × 端)` 爆炸矩阵对比、静态边界诊断、解释成本评分与共享核心晋升。
+3. **`?tab=guardrails` · 边界护栏与爆炸半径**：合并规则在线编辑器、30 单元 `(市场 × 行业 × 端)` 爆炸矩阵对比（含 `-` / `+` 结构化差异卡片）、静态边界诊断、解释成本评分与共享核心晋升。
 4. **`?tab=release` · 10 态灰度与回滚**：10 状态发布流转、双人签批、AI Agent 拦截验证、Canary 静默丢价熔断回滚与实时 OFREP 导出。
+
+---
+
+## GitOps PR 门禁工作流（`examples/github-action/dce-lint.yml`）
+
+将 [`examples/github-action/dce-lint.yml`](examples/github-action/dce-lint.yml) 复制到业务仓库的 `.github/workflows/dce-lint.yml`（也可在交互浏览器右上角点击 **复制 PR 门禁配置** 一键复制），即可在 PR 合并前自动校验四层隔离、域写权限 ACL、`Explanation Cost <= 20` 与 200-OK 静默丢价风险：
+
+```bash
+# 对配置规则集执行严格模式静态边界检查与 200-OK 静默故障校验
+npx dce lint --file examples/github-action/sample-rules.json --strict
+
+# 合并前仿真 30 单元（市场 × 行业 × 端）爆炸半径矩阵对比
+npx dce diff --patch examples/github-action/sample-rules.json --json
+
+# 零预装 CI 直接调用
+npx --yes --package=domain-config-engine@^1.2.0 dce lint --file config/domain-rules.json --strict
+```
 
 ---
 
@@ -82,11 +99,11 @@ git clone https://github.com/Liyuk/domain-config-engine.git
 cd domain-config-engine
 npm ci
 
-# 类型检查、编译并运行全部 26 项单元/CLI/MCP 测试
+# 类型检查、编译并运行全部 27 项单元/CLI/MCP 测试
 npm run typecheck
 npm test
 
-# 构建零 CDN 依赖的中英双语静态浏览器到 docs/index.html
+# 构建中英双语独立静态浏览器到 docs/index.html
 npm run build:demo
 ```
 
@@ -99,8 +116,9 @@ node bin/dce.mjs resolve --country UK --channel web --contract commerce
 # 查看单个键值的完整继承溯源瀑布流
 node bin/dce.mjs resolve --country UK --channel web --key commerce.payment.allowed_methods --explain
 
-# 运行基线校验或“影子交易”故障注入校验
+# 运行基线校验、规则文件严格校验或“影子交易”故障注入校验
 node bin/dce.mjs lint --scenario baseline
+node bin/dce.mjs lint --file examples/github-action/sample-rules.json --strict
 node bin/dce.mjs lint --scenario shadow_tx
 
 # 计算“200 OK 静默丢价”在 30 个上下文单元上的爆炸半径对比
@@ -134,6 +152,8 @@ node bin/dce.mjs --mcp
 
 ---
 
-## 开源协议
+## 贡献指南、安全策略与开源协议
 
-MIT © 2026 Liyuk，详见 [LICENSE](LICENSE)。
+- **贡献指南：** 请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [`AGENTS.md`](AGENTS.md) 中的架构不变量与本地验证清单。
+- **安全策略：** 若发现权限 ACL、`locked_floor`、Agent 审批隔离或 XSS 问题，请通过 [SECURITY.md](SECURITY.md) 私密报告。
+- **开源协议：** MIT © 2026 Liyuk，详见 [LICENSE](LICENSE)。

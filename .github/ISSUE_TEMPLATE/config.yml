@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Bilingual Explorer (EN / 中文)
+    url: https://liyuk.github.io/domain-config-engine/?tab=overview&lang=en
+    about: Inspect the 4-part data model, 30s worked trace, Guardrails matrix, and 10-state governance live in your browser.
+  - name: Security Vulnerability Reporting
+    url: https://github.com/Liyuk/domain-config-engine/security/advisories/new
+    about: Report ACL, locked_floor, agent-boundary, or XSS vulnerabilities privately via GitHub Security Advisories.
+  - name: Competitive Landscape & Project Story
+    url: https://github.com/Liyuk/domain-config-engine/blob/main/docs/COMPETITIVE_LANDSCAPE.md
+    about: Review verified comparisons against LaunchDarkly, Statsig, Shopify Markets, Unleash, Flagsmith, Flipt, OPA, and CUE.

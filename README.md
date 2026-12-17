@@ -14,15 +14,15 @@
 
 Multi-country, multi-domain platforms rarely fail because they lack a key-value store. They fail because the same `country`, `channel`, `industry`, and `user_state` conditions get reinterpreted independently across pages, search, commerce, and growth until rules fork silently and nobody can predict the blast radius of a single JSON edit.
 
-`domain-config-engine` implements an opinionated architecture in **Node 24 + strict TypeScript** with **zero runtime dependencies** and a **bilingual ZH/EN zero-CDN static Explorer**:
+`domain-config-engine` implements an opinionated architecture in **Node 24 + strict TypeScript** with **zero runtime dependencies** and a **bilingual ZH/EN standalone Explorer**:
 
 1. **Flat JSON buckets blur four distinct responsibilities.** Feature-flag tools treat a UI badge toggle, a payment rail restriction, a fraud verification floor, and a checkout orchestration sequence as the same undifferentiated primitive.
 2. **Child markets need subtraction and safety floors.** Shopify Markets pioneered market context separation, yet documented that child markets cannot cleanly subtract parent catalog allowlists and deprecated raw `market.id`/`handle` lookups — while flat flag tools offer neither per-field merge semantics nor line-by-line provenance.
 3. **Bad config causes "HTTP 200-OK Silent Business Failures."** Dropping a required `price` field from a web product card leaves API responses at HTTP 200 OK while revenue silently vanishes — and enterprise approval/canary guardrails are routinely paywalled behind `$75/seat/mo` or `$250+/mo` tiers.
 
-![domain-config-engine v1.1.0 MECE Tab 1 Data Model & Real Cases Explorer (EN)](docs/screenshots/hero.webp)
+![domain-config-engine v1.2.0 MECE Tab 1 Data Model & Real Cases Explorer (EN)](docs/screenshots/hero.webp)
 
-![domain-config-engine v1.1.0 MECE Tab 1 Data Model & Real Cases Explorer (ZH)](docs/screenshots/hero-zh.webp)
+![domain-config-engine v1.2.0 MECE Tab 1 Data Model & Real Cases Explorer (ZH)](docs/screenshots/hero-zh.webp)
 
 ---
 
@@ -70,11 +70,28 @@ Normalizes `(country, industry, channel, user_state, campaign_stage)` **once** i
 - **OpenFeature / OFREP v1 Export:** Emits standard OFREP single and bulk evaluation bundles without brittle node IDs.
 
 ### 5. MECE 4-Tab Bilingual Explorer (`docs/index.html`)
-Served directly from `/docs` via GitHub Pages (with `.nojekyll`) and toggleable between **EN** and **中文** (`?lang=en|zh`):
+Served directly from `/docs` via GitHub Pages (with `.nojekyll`) in a GitOps Policy & Contract Spec theme (`#F6F8FA` diff canvas, `#312E81` indigo masthead, `#4F46E5` policy-diff accents), toggleable between **EN** and **中文** (`?lang=en|zh`), with a 1-click **CI PR Gate Snippet** modal:
 1. **`?tab=overview`** — **Data Model & Real Cases**: Visual 4-part SVG data model diagram, interactive 30-second worked trace (*why UK checkout hides SEPA and COD without if-else*), and 3 verified real-world case cards with 1-click **Load Case in Resolver** buttons.
 2. **`?tab=explorer`** — **Resolution & Provenance**: Single-context 4-layer snapshot, step-by-step **Provenance Waterfall**, **Product Contract DTO**, and **OFREP v1** JSON inspector.
-3. **`?tab=guardrails`** — **Guardrails & Blast-Radius**: Unified rule editor + fault presets driving both the **30-cell Blast-Radius Matrix Diff** and the **Static Boundary Linter** (`Explanation Cost`, `Domain ACL`, `Shared-Core Promotion`).
+3. **`?tab=guardrails`** — **Guardrails & Blast-Radius**: Unified rule editor + fault presets driving both the **30-cell Blast-Radius Matrix Diff** (with structured `-` / `+` diff cards) and the **Static Boundary Linter** (`Explanation Cost`, `Domain ACL`, `Shared-Core Promotion`).
 4. **`?tab=release`** — **10-State Rollout & OFREP**: Interactive **10-State Governance** pipeline, two-person sign-offs, Canary silent-failure rollback, audit trail, and live **OFREP** export.
+
+---
+
+## GitOps PR Gate (`examples/github-action/dce-lint.yml`)
+
+Drop [`examples/github-action/dce-lint.yml`](examples/github-action/dce-lint.yml) into your repository at `.github/workflows/dce-lint.yml` (or copy it in 1 click via **CI PR Gate Snippet** in the Explorer) to enforce 4-layer isolation, Domain ACLs, `Explanation Cost <= 20`, and Silent 200-OK contract checks on every pull request:
+
+```bash
+# Run strict schema, ACL, and Silent 200-OK verification against your config spec
+npx dce lint --file examples/github-action/sample-rules.json --strict
+
+# Simulate 30-cell Blast-Radius Matrix Diff before merging
+npx dce diff --patch examples/github-action/sample-rules.json --json
+
+# Zero-install CI invocation
+npx --yes --package=domain-config-engine@^1.2.0 dce lint --file config/domain-rules.json --strict
+```
 
 ---
 
@@ -87,11 +104,11 @@ git clone https://github.com/Liyuk/domain-config-engine.git
 cd domain-config-engine
 npm ci
 
-# Typecheck, compile TypeScript, and run all 26 unit/CLI/MCP tests
+# Typecheck, compile TypeScript, and run all 27 unit/CLI/MCP tests
 npm run typecheck
 npm test
 
-# Build standalone bilingual zero-CDN Explorer into docs/index.html
+# Build standalone bilingual Explorer into docs/index.html
 npm run build:demo
 ```
 
@@ -104,8 +121,9 @@ node bin/dce.mjs resolve --country UK --channel web --contract commerce
 # Inspect cell-level provenance waterfall in JSON
 node bin/dce.mjs resolve --country UK --channel web --key commerce.payment.allowed_methods --explain
 
-# Lint baseline vs. shadow-transaction fault injection
+# Lint baseline, a rules file, or shadow-transaction fault injection
 node bin/dce.mjs lint --scenario baseline
+node bin/dce.mjs lint --file examples/github-action/sample-rules.json --strict
 node bin/dce.mjs lint --scenario shadow_tx
 
 # Simulate 30-cell Blast-Radius Matrix Diff for a Silent 200-OK failure
@@ -154,6 +172,8 @@ Full citations, live metrics, and pricing breakdowns live in [docs/COMPETITIVE_L
 
 ---
 
-## License
+## Contributing, Security & License
 
-MIT © 2026 Liyuk. See [LICENSE](LICENSE).
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [`AGENTS.md`](AGENTS.md) for invariants and verification commands.
+- **Security:** Report ACL, `locked_floor`, agent-boundary, or XSS issues privately via [SECURITY.md](SECURITY.md).
+- **License:** MIT © 2026 Liyuk. See [LICENSE](LICENSE).

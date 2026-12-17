@@ -1,0 +1,38 @@
+name: Propose New Industry Case
+description: Propose a verified multi-market / multi-domain configuration failure or compliance invariant for Tab 1 & src/demo/cases.ts.
+title: "[Case]: "
+labels: ["enhancement", "industry-case"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every industry case in `domain-config-engine` maps a **publicly verifiable engineering postmortem, API constraint, or statutory mandate** to one or more of the 4 layers and 4 merge strategies.
+  - type: input
+    id: domain_markets
+    attributes:
+      label: Industry & Markets Covered
+      placeholder: "e.g. Cross-border Fintech / Healthcare — US, EU, JP, BR"
+    validations:
+      required: true
+  - type: textarea
+    id: pitfall
+    attributes:
+      label: Documented Failure or Constraint
+      description: Describe the real-world production failure, API deprecation, minor-unit trap, or statutory mandate.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Primary Public Sources (URLs)
+      description: Provide official docs, SEC/regulatory texts, or primary engineering postmortems (minimum 2 HTTPS links).
+    validations:
+      required: true
+  - type: textarea
+    id: engine_mapping
+    attributes:
+      label: Proposed 4-Layer & Merge Strategy Mapping
+      description: |
+        Which layer(s) (`capability | business_policy | presentation | orchestration`) and merge strategies (`override | additive_union | restricted_intersect | locked_floor`) model this cleanly? Which guardrail (`DCE_*`) catches regressions?
+    validations:
+      required: true

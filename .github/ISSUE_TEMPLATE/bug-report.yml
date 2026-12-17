@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report a bug in the resolver, static boundary linter, blast-radius diff, 10-state governance, CLI/MCP, or Explorer UI.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include the minimal ruleset or CLI command to reproduce the issue.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Resolver & Provenance (`src/resolver/`)
+        - 4-Layer Registry & ACLs (`src/layers/`)
+        - Static Boundary Linter (`src/guardrails/`)
+        - 30-Cell Blast-Radius Diff (`src/diff/`)
+        - 10-State Release Governance (`src/release/`)
+        - OpenFeature / OFREP Bridge (`src/adapters/ofrep.ts`)
+        - CLI / MCP Server (`bin/dce.mjs`, `src/cli/`)
+        - GitOps PR Gate (`examples/github-action/dce-lint.yml`)
+        - Bilingual Explorer UI (`web/src/`, `docs/index.html`)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Package / Node Version
+      description: e.g. domain-config-engine@1.2.0 on Node 24.18.0
+      placeholder: "1.2.0 / Node 24.18.0"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction Steps / Ruleset JSON
+      description: Paste the exact CLI command, ruleset JSON snippet, or Explorer query parameters (`?tab=...&lang=...`).
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Explain what invariant or output you expected and what happened instead.
+    validations:
+      required: true

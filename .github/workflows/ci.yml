@@ -36,11 +36,13 @@ jobs:
           npm run build:demo
           git diff --exit-code docs/index.html
 
-      - name: CLI smoke checks
+      - name: CLI smoke checks & package dry-run
         run: |
           node bin/dce.mjs resolve --country UK --channel web --contract commerce
           node bin/dce.mjs lint --scenario baseline
+          node bin/dce.mjs lint --file examples/github-action/sample-rules.json --strict
           node bin/dce.mjs diff --scenario silent_200
           node bin/dce.mjs promote
           node bin/dce.mjs release --scenario uk_bnpl_rollout
           node bin/dce.mjs ofrep-export --country JP --channel app > /tmp/ofrep.json
+          npm pack --dry-run

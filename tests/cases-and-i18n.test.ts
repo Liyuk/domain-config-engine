@@ -89,6 +89,11 @@ describe('Real-World Industry Case Presets & Bilingual EN/ZH i18n', () => {
     assert.deepEqual(Object.keys(UI_DICT.en), Object.keys(UI_DICT.zh));
     assert.deepEqual(Object.keys(UI_DICT.en.tabs), ['overview', 'explorer', 'guardrails', 'release']);
     assert.deepEqual(Object.keys(UI_DICT.zh.tabs), ['overview', 'explorer', 'guardrails', 'release']);
+    assert.deepEqual(Object.keys(UI_DICT.en.prGate), Object.keys(UI_DICT.zh.prGate));
+    for (const key of Object.keys(UI_DICT.en.prGate) as Array<keyof typeof UI_DICT.en.prGate>) {
+      assert.ok(UI_DICT.en.prGate[key].length > 0);
+      assert.ok(UI_DICT.zh.prGate[key].length > 0);
+    }
     assert.equal(UI_DICT.en.overview.workedSteps.length, 4);
     assert.equal(UI_DICT.zh.overview.workedSteps.length, 4);
     assert.equal(UI_DICT.en.overview.marketRows.length, 5);

@@ -29,7 +29,7 @@ const html = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>domain-config-engine — MECE 4-Tab Data Model, Cases &amp; Provenance Explorer</title>
-  <meta name="description" content="Bilingual ZH/EN local-first Explorer for domain-config-engine v1.1.0: visual 4-part data model, verified industry cases, single-pass inheritance provenance, guardrails &amp; blast-radius diff, and 10-state governance.">
+  <meta name="description" content="Bilingual ZH/EN local-first Explorer for domain-config-engine v1.2.0: GitOps PR gate, visual 4-part data model, verified industry cases, single-pass inheritance provenance, guardrails &amp; blast-radius diff, and 10-state governance.">
   <style>${css}</style>
 </head>
 <body>

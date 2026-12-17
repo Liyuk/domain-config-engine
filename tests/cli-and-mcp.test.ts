@@ -6,6 +6,8 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { handleMcpRequest } from '../src/cli/mcp.ts';
 
+import { DCE_GITHUB_ACTION_YAML } from '../web/src/pr-gate.ts';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 const BIN = path.join(ROOT, 'bin', 'dce.mjs');
@@ -54,6 +56,26 @@ describe('CLI Subcommands, MCP Read/Proposal Boundary & Demo Bundle', () => {
     assert.equal(ofrep.spec, 'ofrep-v1');
   });
 
+  it('validates examples/github-action/sample-rules.json strictly and keeps workflow snippet in sync', () => {
+    const workflowPath = path.join(ROOT, 'examples', 'github-action', 'dce-lint.yml');
+    const sampleRulesPath = path.join(ROOT, 'examples', 'github-action', 'sample-rules.json');
+    assert.equal(existsSync(workflowPath), true);
+    assert.equal(existsSync(sampleRulesPath), true);
+
+    const workflowYaml = readFileSync(workflowPath, 'utf8').trim();
+    assert.equal(workflowYaml, DCE_GITHUB_ACTION_YAML.trim());
+
+    const lintOut = execFileSync(
+      process.execPath,
+      [BIN, 'lint', '--file', sampleRulesPath, '--strict', '--json'],
+      { encoding: 'utf8' },
+    );
+    const lint = JSON.parse(lintOut);
+    assert.equal(lint.passed, true);
+    assert.equal(lint.error_count, 0);
+    assert.equal(lint.warning_count, 0);
+  });
+
   it('supports read-only & Draft-only MCP JSON-RPC requests', () => {
     const initResp = handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' })!;
     assert.equal((initResp.result as { serverInfo: { name: string } }).serverInfo.name, 'domain-config-engine');
@@ -77,7 +99,10 @@ describe('CLI Subcommands, MCP Read/Proposal Boundary & Demo Bundle', () => {
     assert.equal(parsed.governance_boundary, 'DRAFT_ONLY_HUMAN_APPROVAL_REQUIRED');
   });
 
-  it('verifies standalone docs/index.html has zero CDN links and valid .nojekyll', () => {
+  it('verifies clean dist/ without tests and standalone docs/index.html has zero CDN links or seed clutter', () => {
+    assert.equal(existsSync(path.join(ROOT, 'dist', 'tests')), false);
+    assert.equal(existsSync(path.join(ROOT, 'dist', 'src', 'index.js')), true);
+
     const htmlPath = path.join(ROOT, 'docs', 'index.html');
     const nojekyllPath = path.join(ROOT, 'docs', '.nojekyll');
     assert.equal(existsSync(htmlPath), true);
@@ -85,6 +110,9 @@ describe('CLI Subcommands, MCP Read/Proposal Boundary & Demo Bundle', () => {
 
     const html = readFileSync(htmlPath, 'utf8');
     assert.ok(html.includes('domain-config-engine'));
+    assert.ok(html.includes('v1.2.0'));
+    assert.equal(html.includes('Seed = 20261214'), false);
+    assert.equal(html.includes('种子 = 20261214'), false);
     assert.equal(/https?:\/\/(cdn\.|unpkg\.|fonts\.googleapis)/i.test(html), false);
   });
 });

@@ -10,7 +10,7 @@ relatedQueries:
   - "防止配置系统变成影子交易引擎"
   - "开源配置治理与 LaunchDarkly 对比"
 createdAt: 2026-12-14
-updatedAt: 2026-12-14
+updatedAt: 2026-12-17
 locale: zh-CN
 translationStatus: original
 status: active
@@ -90,9 +90,9 @@ flowchart TB
 | **OPA / CUE** | Apache-2.0（Go） | 声明式 Rego 鉴权与非图灵完备格统一校验（CUE）极严谨 | 属于无状态求值器或编译期静态校验器，不负责运行期多市场上下文解析、灰度状态机与瞬时回滚 |
 | **`domain-config-engine`** | **MIT（Node 24 + 严格 TS）** | **四层隔离、交集扣减与底线锁、解释成本门禁、无付费墙 10 状态治理与 OFREP 导出** | 定位本地优先引擎与验证沙盒，不承担全网高可用 Relay 分发或因果实验数仓 |
 
-## MECE 四页签双语沙盒与五国数据集走查
+## MECE 四页签双语沙盒与 GitOps PR 门禁
 
-在 [`src/demo/dataset.ts`](https://github.com/Liyuk/domain-config-engine/blob/main/src/demo/dataset.ts) 里，我用固定种子 `Seed = 20261214` 构造了一个覆盖 **5 个市场（`US / UK / JP / ID / SG`）× 3 类行业（`retail / digital_goods / b2b`）× 2 个端（`app / web`）× 5 个业务域** 的 16 键四层配置集，并在 `v1.1.0` 将浏览器重构为**严格互斥、合集完备（MECE）的四页签中英双语界面**（支持 `?lang=zh|en` 与右上角 `中文 / EN` 一键切换）：
+在 [`src/demo/dataset.ts`](https://github.com/Liyuk/domain-config-engine/blob/main/src/demo/dataset.ts) 里，我构造了一个覆盖 **5 个市场（`US / UK / JP / ID / SG`）× 3 类行业（`retail / digital_goods / b2b`）× 2 个端（`app / web`）× 5 个业务域** 的 16 键四层配置集，并在 `v1.1.0` 至 `v1.2.0` 将浏览器重构为**严格互斥、合集完备（MECE）的四页签中英双语 GitOps 策略工作台**（`#F6F8FA` 差异对比画布、`#312E81` 深靛蓝顶栏、`#4F46E5` 策略差异高亮，支持 `?lang=zh|en` 与右上角 `中文 / EN` 一键切换）：
 
 ![Tab 1 英文首页：30 秒四段式 SVG 数据模型图、合并策略对照与交互推演](./screenshots/hero.png)
 
@@ -103,13 +103,13 @@ flowchart TB
 *Tab 2（`?tab=explorer`）聚焦单个运行时上下文的 16 键四层快照。选中 `commerce.payment.allowed_methods` 时，右侧瀑布流清晰记录了从 `schema:default`（7 种支付工具）经 `region:eu` 收窄为 4 种、再到 `country:UK` 用 `restricted_intersect` 合法减去 `sepa` 得到 `["card", "apple_pay", "paypal"]` 的全过程，并可切换查看 `Product Contract DTO` 与 `OFREP v1 Flag`。*
 
 ![Tab 3 边界护栏与爆炸半径矩阵：一条缺少 price 与 currency 的 Web 卡片配置直接命中全 5 个市场共 15 个 Web 单元的静默故障红线，并联动展示静态边界诊断](./screenshots/guardrails-diff.png)
-*Tab 3（`?tab=guardrails`）把“爆炸半径矩阵 Diff”和“静态影子交易边界检查器（`dce lint`）”合并到同一护栏工作台：在上方注入故障或实时编辑规则后，既能看到全 30 个 `(市场 × 行业 × 端)` 单元的红绿对比，也能在同一页查看 `Explanation Cost` 评分表、跨领域 ACL 报错与 `>= 3` 市场共享核心晋升队列。*
+*Tab 3（`?tab=guardrails`）把“爆炸半径矩阵 Diff”和“静态影子交易边界检查器（`dce lint`）”合并到同一护栏工作台：在上方注入故障或实时编辑规则后，既能看到全 30 个 `(市场 × 行业 × 端)` 单元的红绿对比与 `-` / `+` 结构化差异明细，也能在同一页查看 `Explanation Cost` 评分表、跨领域 ACL 报错与 `>= 3` 市场共享核心晋升队列，并可通过顶栏或校验器右上角的“复制 PR 门禁配置（CI PR Gate Snippet）”按钮一键复制 [`examples/github-action/dce-lint.yml`](https://github.com/Liyuk/domain-config-engine/blob/main/examples/github-action/dce-lint.yml) 与 `npx dce lint` 门禁命令，直接把同一套检查接入任意仓库的 Pull Request 门禁。*
 
 在 Tab 4（`?tab=release`）与 `dce release` 命令中，高风险变更必须完整走过 `Draft -> Validating -> PendingReview -> Scheduled -> Canary -> Active`（加上 `Deprecated / Archived / Rejected / RolledBack` 共 10 个状态）。AI Agent 通过 `--mcp` 或 `actor.type === 'agent'` 只能提交停留在 `Draft` 状态的提案，试图直接批复会立刻抛出 `AGENT_APPROVAL_FORBIDDEN`；`money / safety / privacy` 级变更必须由 `domain_owner` 与另一位不同身分的 `regional_lead` 双人签字才能排期，并在 Canary 期监控 `silent_200_price_drops` 实现毫秒级快照回滚。
 
 ## 当前状态与实际限制
 
-项目目前为 `v1.1.0`（`active` 状态），已通过全部严格 `tsc --noEmit` 检查、26 项 `node --test` 单元测试与 CLI/MCP 集成测试，以及 headless Chromium 在 1440×900 视口下中英文双语、四页签零报错、零横向溢出的交互回归验证。
+项目目前为 `v1.2.0`（`active` 状态），已补齐开源治理规范（`CONTRIBUTING.md`、`SECURITY.md`、结构化 Issue 模板与只含生产代码的干净 `dist/` 打包），并通过全部严格 `tsc --noEmit` 检查、27 项 `node --test` 单元测试与 CLI/MCP/GitOps 集成测试，以及 headless Chromium 在 1440×900 视口下中英文双语、四页签、PR 门禁弹窗与单行顶栏零报错、零横向溢出的交互回归验证。
 
 不过从真实生产落地来看，这个版本有几处刻意保留的工程限制，使用前需要看清：
 

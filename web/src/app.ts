@@ -6,7 +6,6 @@ import {
   ALL_USER_STATES,
   ALLOWED_TRANSITIONS,
   CONFIG_LAYERS,
-  DEMO_SEED,
   RELEASE_STATES,
   UI_DICT,
   computeBlastRadiusDiff,
@@ -50,6 +49,7 @@ import {
   type UserStateCode,
 } from '../../src/index.ts';
 import { renderOverviewTab } from './overview.ts';
+import { DCE_CLI_GATE_SNIPPET, DCE_GITHUB_ACTION_YAML } from './pr-gate.ts';
 
 type TabId = 'overview' | 'explorer' | 'guardrails' | 'release';
 
@@ -57,6 +57,8 @@ interface AppState {
   tab: TabId;
   lang: UiLang;
   theme: 'light' | 'dark';
+  prGateOpen: boolean;
+  copiedBlock: 'workflow' | 'cli' | null;
   // Tab 1: Overview
   workedStep: number | 'all';
   workedChannel: ChannelCode;
@@ -164,6 +166,8 @@ const state: AppState = {
   tab: getTabFromUrl(),
   lang: initialLang,
   theme: 'light',
+  prGateOpen: false,
+  copiedBlock: null,
   workedStep: 'all',
   workedChannel: 'web',
   scenario: 'baseline',
@@ -230,31 +234,82 @@ function setLang(lang: UiLang): void {
 function renderTopbar(): string {
   const t = UI_DICT[state.lang];
   return `
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-title-row">
-        <span class="brand-logo">DCE</span>
-        <div>
-          <h1>domain-config-engine <span class="version-pill">v1.1.0</span></h1>
-          <p class="subtitle">${esc(t.subtitle)} (${state.lang === 'zh' ? '种子' : 'Seed'} = ${DEMO_SEED})</p>
+  <div class="masthead">
+    <div class="masthead-inner">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-title-row">
+            <span class="brand-logo">DCE</span>
+            <div>
+              <h1>domain-config-engine <span class="version-pill">v1.2.0</span></h1>
+              <p class="subtitle">${esc(t.subtitle)}</p>
+            </div>
+          </div>
         </div>
+        <div class="top-actions">
+          <button class="btn btn-pr-gate" data-action="open-pr-gate">${esc(t.prGate.openBtn)}</button>
+          <a class="btn btn-masthead" href="https://github.com/Liyuk/domain-config-engine" target="_blank" rel="noopener">${esc(t.githubRepo)}</a>
+          <button class="btn btn-masthead lang-btn" data-action="toggle-lang" aria-label="Toggle language">
+            <span class="${state.lang === 'zh' ? 'lang-active' : 'lang-inactive'}">中文</span> / <span class="${state.lang === 'en' ? 'lang-active' : 'lang-inactive'}">EN</span>
+          </button>
+          <button class="btn btn-masthead" data-action="toggle-theme">${esc(state.theme === 'light' ? t.darkMode : t.lightMode)}</button>
+          <button class="btn btn-masthead" data-action="reset-all">${esc(t.resetDemo)}</button>
+        </div>
+      </header>
+    </div>
+  </div>
+  <div class="tabs-bar">
+    <div class="tabs-bar-inner">
+      <nav class="tabs" role="tablist" aria-label="${esc(t.navAriaLabel)}">
+        <button class="tab-btn ${state.tab === 'overview' ? 'active' : ''}" data-tab="overview" role="tab" aria-selected="${state.tab === 'overview'}">${esc(t.tabs.overview)}</button>
+        <button class="tab-btn ${state.tab === 'explorer' ? 'active' : ''}" data-tab="explorer" role="tab" aria-selected="${state.tab === 'explorer'}">${esc(t.tabs.explorer)}</button>
+        <button class="tab-btn ${state.tab === 'guardrails' ? 'active' : ''}" data-tab="guardrails" role="tab" aria-selected="${state.tab === 'guardrails'}">${esc(t.tabs.guardrails)}</button>
+        <button class="tab-btn ${state.tab === 'release' ? 'active' : ''}" data-tab="release" role="tab" aria-selected="${state.tab === 'release'}">${esc(t.tabs.release)}</button>
+      </nav>
+    </div>
+  </div>`;
+}
+
+function renderPrGateModal(): string {
+  if (!state.prGateOpen) return '';
+  const p = UI_DICT[state.lang].prGate;
+  return `
+  <div class="modal-backdrop" data-action="close-pr-gate">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="pr-gate-title" data-stop-propagation="true">
+      <div class="modal-head">
+        <div>
+          <span class="badge strategy-restricted_intersect">GitOps Policy Spec</span>
+          <h2 id="pr-gate-title">${esc(p.modalTitle)}</h2>
+          <p class="muted">${esc(p.modalSubtitle)}</p>
+        </div>
+        <button class="btn btn-ghost modal-close" data-action="close-pr-gate" aria-label="${esc(p.closeBtn)}">&times;</button>
+      </div>
+      <div class="modal-body">
+        <section class="snippet-card">
+          <div class="snippet-head">
+            <div>
+              <h3>${esc(p.workflowTitle)}</h3>
+              <span class="mono snippet-path">${esc(p.workflowPath)}</span>
+            </div>
+            <button class="btn btn-primary" data-copy-snippet="workflow">${esc(state.copiedBlock === 'workflow' ? p.copiedBtn : p.copyWorkflowBtn)}</button>
+          </div>
+          <p class="muted">${esc(p.workflowDesc)}</p>
+          <pre class="snippet-pre">${esc(DCE_GITHUB_ACTION_YAML)}</pre>
+        </section>
+
+        <section class="snippet-card">
+          <div class="snippet-head">
+            <div>
+              <h3>${esc(p.cliTitle)}</h3>
+            </div>
+            <button class="btn btn-primary" data-copy-snippet="cli">${esc(state.copiedBlock === 'cli' ? p.copiedBtn : p.copyCliBtn)}</button>
+          </div>
+          <p class="muted">${esc(p.cliDesc)}</p>
+          <pre class="snippet-pre">${esc(DCE_CLI_GATE_SNIPPET)}</pre>
+        </section>
       </div>
     </div>
-    <div class="top-actions">
-      <a class="btn btn-ghost" href="https://github.com/Liyuk/domain-config-engine" target="_blank" rel="noopener">${esc(t.githubRepo)}</a>
-      <button class="btn btn-ghost lang-btn" data-action="toggle-lang" aria-label="Toggle language">
-        <span class="${state.lang === 'zh' ? 'lang-active' : 'muted'}">中文</span> / <span class="${state.lang === 'en' ? 'lang-active' : 'muted'}">EN</span>
-      </button>
-      <button class="btn btn-ghost" data-action="toggle-theme">${esc(state.theme === 'light' ? t.darkMode : t.lightMode)}</button>
-      <button class="btn btn-ghost" data-action="reset-all">${esc(t.resetDemo)}</button>
-    </div>
-  </header>
-  <nav class="tabs" role="tablist" aria-label="${esc(t.navAriaLabel)}">
-    <button class="tab-btn ${state.tab === 'overview' ? 'active' : ''}" data-tab="overview" role="tab" aria-selected="${state.tab === 'overview'}">${esc(t.tabs.overview)}</button>
-    <button class="tab-btn ${state.tab === 'explorer' ? 'active' : ''}" data-tab="explorer" role="tab" aria-selected="${state.tab === 'explorer'}">${esc(t.tabs.explorer)}</button>
-    <button class="tab-btn ${state.tab === 'guardrails' ? 'active' : ''}" data-tab="guardrails" role="tab" aria-selected="${state.tab === 'guardrails'}">${esc(t.tabs.guardrails)}</button>
-    <button class="tab-btn ${state.tab === 'release' ? 'active' : ''}" data-tab="release" role="tab" aria-selected="${state.tab === 'release'}">${esc(t.tabs.release)}</button>
-  </nav>`;
+  </div>`;
 }
 
 function renderExplorerTab(): string {
@@ -748,15 +803,15 @@ function renderGuardrailsTab(): string {
                     ${selectedCellDiff.key_diffs
                       .map(
                         (kd) => `
-                        <tr>
-                          <td class="mono">${esc(kd.key)}</td>
+                        <tr class="diff-row">
+                          <td class="mono key-cell">${esc(kd.key)}</td>
                           <td><span class="badge risk-${kd.risk_tier}">${esc(localizeBlastRadius(kd.blast_radius, state.lang))}</span></td>
-                          <td class="mono val-before">${esc(formatVal(kd.before))}<br><span class="muted">${esc(kd.winning_scope_before)}</span></td>
-                          <td class="mono val-after">${esc(formatVal(kd.after))}<br><span class="muted">${esc(kd.winning_scope_after)}</span></td>
+                          <td class="mono val-before"><div class="diff-chip diff-del"><span class="diff-sign">-</span><div><code>${esc(formatVal(kd.before))}</code><div class="muted">${esc(kd.winning_scope_before)}</div></div></div></td>
+                          <td class="mono val-after"><div class="diff-chip diff-add"><span class="diff-sign">+</span><div><code>${esc(formatVal(kd.after))}</code><div class="muted">${esc(kd.winning_scope_after)}</div></div></div></td>
                           <td>
                             ${kd.blocked_additions.length > 0 ? `<div class="badge risk-critical">${esc(g.noteBlockedExp(kd.blocked_additions.join(', ')))}</div>` : ''}
                             ${kd.lock_reason ? `<div class="badge strategy-locked_floor">${esc(localizeLockReason(kd.lock_reason, state.lang))}</div>` : ''}
-                            ${kd.blocked_additions.length === 0 && !kd.lock_reason ? `<span class="muted">${esc(g.noteCleanDiff)}</span>` : ''}
+                            ${kd.blocked_additions.length === 0 && !kd.lock_reason ? `<span class="badge diff-mod-badge">${esc(g.noteCleanDiff)}</span>` : ''}
                           </td>
                         </tr>`,
                       )
@@ -775,6 +830,7 @@ function renderGuardrailsTab(): string {
           <h2>${esc(g.linterTitle)}</h2>
           <p class="muted">${esc(g.linterSub)}</p>
         </div>
+        <button class="btn btn-indigo-outline" data-action="open-pr-gate">${esc(UI_DICT[state.lang].prGate.openBtn)}</button>
       </div>
       <div class="diag-list">
         ${report.diagnostics
@@ -987,7 +1043,7 @@ function render(): void {
       break;
   }
 
-  app.innerHTML = `<div class="shell">${renderTopbar()}<main>${body}</main></div>`;
+  app.innerHTML = `${renderTopbar()}<div class="shell"><main>${body}</main></div>${renderPrGateModal()}`;
   bindEvents();
 }
 
@@ -1316,6 +1372,30 @@ function bindEvents(): void {
     });
   });
 
+  // Stop clicks inside modal dialog from closing backdrop
+  document.querySelectorAll<HTMLElement>('[data-stop-propagation]').forEach((el) => {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+    });
+  });
+
+  // PR Gate copy buttons
+  document.querySelectorAll<HTMLElement>('[data-copy-snippet]').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const kind = el.dataset.copySnippet as 'workflow' | 'cli';
+      const text = kind === 'workflow' ? DCE_GITHUB_ACTION_YAML : DCE_CLI_GATE_SNIPPET;
+      await copyTextToClipboard(text);
+      state.copiedBlock = kind;
+      render();
+      window.setTimeout(() => {
+        if (state.copiedBlock === kind) {
+          state.copiedBlock = null;
+          render();
+        }
+      }, 2000);
+    });
+  });
+
   // Global actions
   document.querySelectorAll<HTMLElement>('[data-action]').forEach((el) => {
     el.addEventListener('click', () => {
@@ -1325,6 +1405,13 @@ function bindEvents(): void {
         render();
       } else if (action === 'toggle-lang') {
         setLang(state.lang === 'en' ? 'zh' : 'en');
+      } else if (action === 'open-pr-gate') {
+        state.prGateOpen = true;
+        state.copiedBlock = null;
+        render();
+      } else if (action === 'close-pr-gate') {
+        state.prGateOpen = false;
+        render();
       } else if (action === 'jump-uk-worked') {
         state.scenario = 'baseline';
         state.country = 'UK';
@@ -1337,6 +1424,8 @@ function bindEvents(): void {
         state.contractTab = 'provenance';
         setTab('explorer');
       } else if (action === 'reset-all') {
+        state.prGateOpen = false;
+        state.copiedBlock = null;
         state.workedStep = 'all';
         state.workedChannel = 'web';
         state.scenario = 'baseline';
@@ -1388,6 +1477,33 @@ function bindEvents(): void {
     });
   });
 }
+
+async function copyTextToClipboard(text: string): Promise<void> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+  } catch {
+    // Fallback below
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+}
+
+window.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && state.prGateOpen) {
+    state.prGateOpen = false;
+    render();
+  }
+});
 
 window.addEventListener('popstate', () => {
   state.tab = getTabFromUrl();
